@@ -14,7 +14,7 @@
 <body>
   <header class="site-header wrap">
     <a class="brand" href="./" aria-label="Phím, trang chủ"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="currentColor"/><path d="M12 13v16m8-16v16m8-16v16" stroke="#fff" stroke-width="3"/><path d="M16 12v9m8-9v9" stroke="#9995ec" stroke-width="4"/></svg><span>Phím<span class="brand-dot">.</span></span></a>
-    <button id="connectionButton" class="connection"><span id="statusDot" class="status-dot"></span><span id="connectionText">Đang tìm máy xử lý…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    <button id="connectionButton" class="connection" data-state="checking"><span id="statusDot" class="status-dot"></span><span class="connection-copy"><strong id="connectionText" aria-live="polite">Server: Đang kiểm tra</strong><small id="lastChecked">Tự cập nhật mỗi 10 giây</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
   </header>
 
   <main class="wrap">
@@ -36,7 +36,7 @@
           <div id="youtubeSource" role="tabpanel" aria-labelledby="youtubeTab">
             <label for="youtubeUrl">Link video</label>
             <div class="url-field"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 6 3-6 3z"/></svg><input id="youtubeUrl" name="url" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" spellcheck="false" required></div>
-            <p class="field-hint">Chỉ nhận video YouTube dưới 5 phút. Không hỗ trợ playlist hoặc livestream.</p>
+            <p class="field-hint">Chỉ nhận video YouTube dưới 10 phút. Không hỗ trợ playlist hoặc livestream.</p>
             <button id="exampleButton" type="button" class="example">Thử bản piano Kẻ Say Tình · 2:49</button>
           </div>
           <div id="fileSource" role="tabpanel" aria-labelledby="fileTab" hidden>
@@ -46,7 +46,7 @@
 
           <div class="range-row">
             <div><label for="startTime">Bắt đầu từ</label><div class="unit-input"><input id="startTime" value="0:00" inputmode="text" aria-describedby="timeHint"><span>phút:giây</span></div></div>
-            <div><label for="duration">Độ dài đoạn</label><select id="duration"><option value="30">30 giây · thử nhanh</option><option value="60">1 phút</option><option value="180">3 phút</option><option value="300" selected>Cả video · dưới 5 phút</option></select></div>
+            <div><label for="duration">Độ dài đoạn</label><select id="duration"><option value="30">30 giây · thử nhanh</option><option value="60">1 phút</option><option value="180">3 phút</option><option value="300">5 phút</option><option value="600" selected>Cả video · dưới 10 phút</option></select></div>
           </div>
           <p id="timeHint" class="field-hint">Chuyển cả video hoặc thử một đoạn 30–60 giây trước.</p>
 
@@ -56,7 +56,7 @@
           </div></fieldset>
           <details class="advanced"><summary>Tùy chỉnh nhận diện</summary><label for="threshold">Ngưỡng lọc nốt <output id="thresholdValue">0.50</output></label><input id="threshold" type="range" min="0.2" max="0.8" value="0.5" step="0.05"><p class="field-hint">Tăng để lọc bớt nốt nhiễu. Giảm nếu bị thiếu nhiều nốt.</p></details>
           <div id="formError" class="error" role="alert" hidden></div>
-          <button id="convertButton" class="primary convert" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 10 8-10 8z"/></svg><span>Chuyển thành bản nhạc</span></button>
+          <button id="convertButton" class="primary convert" type="submit" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 10 8-10 8z"/></svg><span>Chuyển thành bản nhạc</span></button>
           <p id="processingHint" class="privacy-note">Không cần API key trả phí. Âm thanh được xử lý trên máy anh.</p>
         </form>
       </section>

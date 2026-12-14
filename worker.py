@@ -27,7 +27,7 @@ def process(folder: Path):
     if request.get("url"):
         import yt_dlp
         from yt_dlp.utils import download_range_func
-        progress("downloading", 3, "Đang kiểm tra video dưới 5 phút…")
+        progress("downloading", 3, "Đang kiểm tra video dưới 10 phút…")
         def download_hook(info):
             if info["status"] == "downloading":
                 total = info.get("total_bytes") or info.get("total_bytes_estimate") or 0
@@ -110,11 +110,11 @@ def process(folder: Path):
 def validate_youtube_duration(info: dict, start: float) -> None:
     duration = info.get("duration")
     if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming"):
-        raise ValueError("Chỉ hỗ trợ video YouTube đã đăng, có thời lượng dưới 5 phút; không hỗ trợ livestream.")
+        raise ValueError("Chỉ hỗ trợ video YouTube đã đăng, có thời lượng dưới 10 phút; không hỗ trợ livestream.")
     if not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration <= 0:
-        raise ValueError("Không xác định được thời lượng video. Anh chọn video YouTube khác dưới 5 phút nhé.")
-    if duration >= 300:
-        raise ValueError("Chỉ hỗ trợ video YouTube dưới 5 phút. Link này dài từ 5 phút trở lên; anh chọn video ngắn hơn nhé.")
+        raise ValueError("Không xác định được thời lượng video. Anh chọn video YouTube khác dưới 10 phút nhé.")
+    if duration >= 600:
+        raise ValueError("Chỉ hỗ trợ video YouTube dưới 10 phút. Link này dài từ 10 phút trở lên; anh chọn video ngắn hơn nhé.")
     if start >= duration:
         raise ValueError("Mốc bắt đầu nằm ngoài video. Anh chọn mốc nhỏ hơn thời lượng bài nhé.")
 

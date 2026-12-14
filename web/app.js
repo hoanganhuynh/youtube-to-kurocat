@@ -7,7 +7,7 @@ const storage = {
 let server = 'http://127.0.0.1:8765';
 let key = '';
 let sharedMode = false, configurationReady = false;
-let lastSharedCheck = 0;
+let submitting = false;
 let connected = false, sourceType = 'youtube', selectedJob = null, currentResult = null;
 let pollTimer, historyTimer, toastTimer, audioUrl, lastRender = '', healthBusy = false;
 if (location.hash) {
@@ -67,15 +67,21 @@ async function api(path, options = {}) {
 function setConnected(value) {
   connected = value;
   $('statusDot').classList.toggle('online', value);
-  $('connectionText').textContent = sharedMode ? (value ? 'Server chia sẻ đang bật' : 'Server chia sẻ đang tắt') : (value ? 'Máy anh đã kết nối' : 'Máy xử lý chưa kết nối');
+  $('statusDot').classList.toggle('offline', !value);
+  $('connectionButton').dataset.state = value ? 'online' : 'offline';
+  $('connectionText').textContent = value ? 'Server: Live' : 'Server: Offline';
+  $('lastChecked').textContent = 'Kiểm tra lúc ' + new Date().toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  $('convertButton').disabled = !value || submitting;
   $('offlineNotice').hidden = value;
 }
 async function checkConnection() {
   if (healthBusy || !configurationReady) return;
-  if (sharedMode && connected && Date.now() - lastSharedCheck < 30000) return;
-  lastSharedCheck = Date.now();
   healthBusy = true;
   try {
+    const healthHeaders = sharedMode ? {'ngrok-skip-browser-warning': '1'} : {};
+    const response = await fetch(server + '/api/health', {headers: healthHeaders, signal: AbortSignal.timeout(4500), cache: 'no-store'});
+    if (!response.ok || (await response.json()).name !== 'Phím') throw new Error('Server chưa sẵn sàng.');
+    if (sharedMode && key && connected) { setConnected(true); return; }
     const headers = sharedMode ? {'ngrok-skip-browser-warning': '1', 'X-Phim-Token': key} : {};
     const pairing = await (await fetch(server + '/api/pair', {headers, signal: AbortSignal.timeout(7000), cache: 'no-store'})).json();
     if (!pairing.token) throw new Error('Chưa ghép nối được máy xử lý.');
@@ -138,6 +144,7 @@ $('threshold').oninput = () => { $('thresholdValue').value = Number($('threshold
 $('convertForm').onsubmit = async (event) => {
   event.preventDefault(); showError('formError', '');
   if (!connected) { openConnection(); return; }
+  submitting = true;
   const submit = $('convertButton'); submit.disabled = true;
   try {
     const settings = {start: parseTime($('startTime').value), duration: Number($('duration').value),
@@ -158,7 +165,7 @@ $('convertForm').onsubmit = async (event) => {
     selectJob(job.id); loadHistory();
     if (matchMedia('(max-width:680px)').matches) $('outputTitle').scrollIntoView({block: 'start'});
   } catch (error) { showError('formError', error.message); }
-  finally { submit.disabled = false; }
+  finally { submitting = false; submit.disabled = !connected; }
 };
 
 function showOutput(state) {
@@ -344,7 +351,7 @@ async function loadHistory() {
     }
   } catch {}
 }
-$('refreshHistory').onclick = async () => { await checkConnection(); if (!connected) toast('Máy xử lý chưa kết nối.'); };
+$('refreshHistory').onclick = async () => { await checkConnection(); if (connected) await loadHistory(); else toast('Máy xử lý chưa kết nối.'); };
 async function initializeConnection() {
   if (!['127.0.0.1', 'localhost'].includes(location.hostname)) {
     try {

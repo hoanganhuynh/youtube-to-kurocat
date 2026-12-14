@@ -1,6 +1,6 @@
 # Phím — YouTube → MIDI / JSON cho KuroCat
 
-Dán link YouTube dưới 5 phút, rồi nhận MIDI và JSON tương thích KuroCat. Giao diện nằm trên GitHub Pages; máy Mac của chủ trang tải và nhận diện âm thanh. Người nhận link không cần cài bộ chuyển đổi.
+Dán link YouTube dưới 10 phút, rồi nhận MIDI và JSON tương thích KuroCat. Giao diện nằm trên GitHub Pages; máy Mac của chủ trang tải và nhận diện âm thanh. Người nhận link không cần cài bộ chuyển đổi.
 
 **Giao diện:** https://hoanganhuynh.github.io/youtube-to-kurocat/
 
@@ -11,6 +11,7 @@ Máy chủ hiện tại đã có ngrok và cấu hình đăng nhập. Mở **`B�
 - **Bật:** mở `Bật chia sẻ.command`, hoặc chạy `.venv/bin/python share.py`.
 - **Tắt:** bấm `Ctrl+C` trong đúng Terminal đó, hoặc mở `Dừng chia sẻ.command`.
 - **Kiểm tra:** `.venv/bin/python share.py --status`.
+- Đầu trang có trạng thái **Server: Live / Offline**, tự kiểm tra mỗi 10 giây, kèm giờ kiểm tra gần nhất. Khi offline, nút chuyển nhạc tạm khóa.
 - Mac cần bật, không ngủ và có mạng. Khi server tắt, Pages vẫn mở nhưng báo server đang tắt; người nhận không phải cài gì hoặc nhập mã.
 - Không cài tự chạy nền hoặc tự mở sau khi khởi động. Chủ máy chủ động bật/tắt bằng Terminal.
 
@@ -18,7 +19,7 @@ Server chia sẻ là một tiến trình riêng ở `127.0.0.1:8766`, dùng ngro
 
 Mỗi trình duyệt tự nhận một phiên riêng, không cần mã hoặc tài khoản. Phiên và quyền lấy kết quả có hạn 24 giờ; lịch sử chỉ trả về bài của chính phiên đó. Mỗi phiên tối đa 2 job đang chờ, 6 job/giờ, tổng server tối đa 8 job trong hàng chờ và 30 job/giờ. Nhận diện chạy lần lượt để tránh quá tải máy Mac.
 
-Trang chia sẻ chỉ nhận link YouTube dưới 5 phút. Người nhận tải MIDI và mở **KuroCat trên máy của họ → AI → Local File**. KuroCat hiện từ chối Origin từ website bên ngoài, nên không tự đẩy lệnh MCP từ Pages vào KuroCat của người nhận. API chia sẻ cũng chặn hoàn toàn mọi lệnh gửi tới KuroCat của chủ máy. Không thay đổi cấu hình bảo vệ của KuroCat.
+Trang chia sẻ chỉ nhận link YouTube dưới 10 phút. Người nhận tải MIDI và mở **KuroCat trên máy của họ → AI → Local File**. KuroCat hiện từ chối Origin từ website bên ngoài, nên không tự đẩy lệnh MCP từ Pages vào KuroCat của người nhận. API chia sẻ cũng chặn hoàn toàn mọi lệnh gửi tới KuroCat của chủ máy. Không thay đổi cấu hình bảo vệ của KuroCat.
 
 Dữ liệu khách nằm riêng trong `data/shared/`; không thể truy cập thư mục lịch sử riêng `data/jobs/`. Job hết 24 giờ không còn hiện hoặc tải được; file hết hạn được dọn khi server chia sẻ khởi động lại. Tắt server chia sẻ không tắt KuroCat hoặc server riêng trên máy.
 
@@ -34,7 +35,7 @@ Máy hiện tại đã được cài sẵn. Mở **`Mở Phím.command`** để 
 
 Trong KuroCat cũng có thể chọn **AI → Local File** để nhập MIDI hoặc JSON. Lịch sử được lưu trên máy, mở lại trang vẫn dùng được các bản đã chuyển.
 
-Chỉ hỗ trợ **video YouTube có tổng thời lượng dưới 5 phút**. Video đúng 5 phút hoặc dài hơn, livestream và video chưa rõ thời lượng đều bị từ chối **trước khi tải media**, kể cả khi chọn một đoạn ngắn. Một link `/watch?v=...&list=...` chỉ chuyển video đang chọn. Không hỗ trợ playlist chỉ có `list=`.
+Chỉ hỗ trợ **video YouTube có tổng thời lượng dưới 10 phút**. Video đúng 10 phút hoặc dài hơn, livestream và video chưa rõ thời lượng đều bị từ chối **trước khi tải media**, kể cả khi chọn một đoạn ngắn. Một link `/watch?v=...&list=...` chỉ chuyển video đang chọn. Không hỗ trợ playlist chỉ có `list=`.
 
 ## Giao diện riêng trên máy Mac
 
@@ -77,7 +78,7 @@ Chạy không tự mở trình duyệt:
 - Bộ nhận diện là **Spotify Basic Pitch / ONNX**. Kết quả tốt hơn với một nhạc cụ rõ. Nhạc live có giọng hát, trống, tiếng khán giả và nhiều nhạc cụ có thể ra nốt nhiễu hoặc sai quãng. **Giai điệu gọn** là lọc bớt nốt sau nhận diện, không phải tách giọng hát.
 - Nghe thử dùng bộ tổng hợp đơn giản trong trình duyệt, âm sắc có thể khác KuroCat.
 - YouTube có thể chặn tải một số video hoặc IP. Công cụ không tự đọc cookie trình duyệt, không vượt CAPTCHA; khi bị chặn, giao diện báo lỗi và có lựa chọn tải tệp âm thanh lên.
-- Video YouTube phải dưới 5 phút. Tệp tải lên tối đa 200 MB, mỗi lượt xử lý tối đa 300 giây. Xử lý nối tiếp, tối đa 8 lượt trong hàng chờ. Nhận diện chia cửa sổ 20 giây với phần chồng để hạn chế bộ nhớ.
+- Video YouTube phải dưới 10 phút. Tệp tải lên tối đa 200 MB, mỗi lượt xử lý tối đa 600 giây. Xử lý nối tiếp, tối đa 8 lượt trong hàng chờ. Nhận diện chia cửa sổ 20 giây với phần chồng để hạn chế bộ nhớ.
 
 ## Dữ liệu và bảo vệ server
 
@@ -95,7 +96,7 @@ node --check web/app.js
 
 Tests chạy trong thư mục tạm, không thay đổi lịch sử của người dùng. Chúng kiểm tra URL/SSRF, xác thực và CORS, dữ liệu không hợp lệ, tải file khi job chưa hoàn tất, MIDI timing/polyphony, schema JSON, tách biệt các phiên khách, giới hạn hàng chờ, hết hạn 24 giờ và chặn điều khiển KuroCat từ Internet. Việc suy luận AI và đường HTTPS công khai cần kiểm tra thực tế riêng.
 
-Đã chạy thực tế trên máy phát triển: YouTube → MIDI/JSON thành công và thang âm C4–C5 tổng hợp 8 nốt → nhận đúng 8 cao độ. Sau khi bổ sung giới hạn dưới 5 phút, video dài bị báo lỗi trước khi tải.
+Đã chạy thực tế trên máy phát triển: YouTube → MIDI/JSON thành công và thang âm C4–C5 tổng hợp 8 nốt → nhận đúng 8 cao độ. Sau khi bổ sung giới hạn dưới 10 phút, video dài bị báo lỗi trước khi tải.
 
 ## Triển khai GitHub Pages
 

@@ -71,11 +71,12 @@ class ScoreTests(unittest.TestCase):
 
 
 class DurationTests(unittest.TestCase):
-    def test_video_under_five_minutes_is_allowed(self):
-        validate_youtube_duration({'duration': 299.99}, 0)
+    def test_video_under_ten_minutes_is_allowed(self):
+        validate_youtube_duration({'duration': 300}, 0)
+        validate_youtube_duration({'duration': 599.99}, 0)
 
-    def test_five_minutes_and_unknown_or_live_videos_are_rejected(self):
-        for info in [{'duration': 300}, {'duration': 301}, {'duration': 4609},
+    def test_ten_minutes_and_unknown_or_live_videos_are_rejected(self):
+        for info in [{'duration': 600}, {'duration': 601}, {'duration': 4609},
                      {'duration': None}, {'duration': float('inf')},
                      {'duration': 100, 'is_live': True}, {'duration': 100, 'live_status': 'is_upcoming'}]:
             with self.subTest(info=info), self.assertRaises(ValueError):
@@ -120,7 +121,7 @@ class APITests(unittest.TestCase):
 
     def test_invalid_inputs_dont_enqueue_jobs(self):
         for body in [dict(url='https://youtu.be/dHUrwtLIScE', duration=-1),
-                     dict(url='https://youtu.be/dHUrwtLIScE', duration=301),
+                     dict(url='https://youtu.be/dHUrwtLIScE', duration=601),
                      dict(url='https://youtu.be/dHUrwtLIScE', threshold=float('inf')),
                      dict(url='http://localhost')]:
             if body.get('threshold') == float('inf'):

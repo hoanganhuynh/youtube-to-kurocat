@@ -125,7 +125,7 @@ def youtube_url(value: str) -> str:
 class ConvertRequest(BaseModel):
     url: str
     start: float = Field(0, ge=0, le=43200)
-    duration: float = Field(300, ge=1, le=300)
+    duration: float = Field(600, ge=1, le=600)
     mode: str = "poly"
     threshold: float = Field(0.5, ge=0.2, le=0.8)
 
@@ -235,7 +235,7 @@ def create_job(request: dict, enqueue=True, owner="local"):
 @app.get("/api/health")
 def health():
     return dict(name="Phím", version="1.0.0", ffmpeg=bool(shutil.which("ffmpeg")),
-                engine="Basic Pitch / ONNX", max_duration=300, youtube_video_limit_exclusive=300,
+                engine="Basic Pitch / ONNX", max_duration=600, youtube_video_limit_exclusive=600,
                 shared=SHARED_MODE)
 
 
@@ -280,16 +280,16 @@ def convert(request: ConvertRequest, owner: str = Depends(authorize)):
 
 
 @app.post("/api/upload", dependencies=[Depends(authorize)], status_code=202)
-async def upload(file: UploadFile = File(...), start: float = Form(0), duration: float = Form(300),
+async def upload(file: UploadFile = File(...), start: float = Form(0), duration: float = Form(600),
                  mode: str = Form("poly"), threshold: float = Form(0.5)):
     if SHARED_MODE:
-        raise HTTPException(403, "Trang chia sẻ chỉ nhận link YouTube dưới 5 phút.")
+        raise HTTPException(403, "Trang chia sẻ chỉ nhận link YouTube dưới 10 phút.")
     # Apply the same numeric/mode validation as YouTube jobs.
     try:
         options = ConvertRequest(url="https://youtu.be/dHUrwtLIScE", start=start,
                                  duration=duration, mode=mode, threshold=threshold).model_dump()
     except ValidationError:
-        raise HTTPException(422, "Độ dài phải từ 1 đến 300 giây, mốc bắt đầu từ 0 đến 12 giờ, ngưỡng từ 0.2 đến 0.8.")
+        raise HTTPException(422, "Độ dài phải từ 1 đến 600 giây, mốc bắt đầu từ 0 đến 12 giờ, ngưỡng từ 0.2 đến 0.8.")
     options.pop("url")
     extension = Path(file.filename or "").suffix.lower()
     if extension not in (".mp3", ".wav", ".flac", ".m4a", ".mp4", ".ogg", ".aac", ".webm"):

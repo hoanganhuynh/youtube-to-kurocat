@@ -72,7 +72,7 @@ class SharedServerTests(unittest.TestCase):
         self.assertEqual(self.create(self.auth_a).status_code, 429)
         self.assertEqual(self.create(self.auth_b).status_code, 202)
         response = self.client.post('/api/jobs', headers=self.auth_b,
-                                   json={'url': 'https://youtu.be/iFwijxRbgTA', 'duration': 301})
+                                   json={'url': 'https://youtu.be/iFwijxRbgTA', 'duration': 601})
         self.assertEqual(response.status_code, 422)
 
     def test_public_host_cors_and_session_expiry(self):
