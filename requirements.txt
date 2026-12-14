@@ -11,3 +11,4 @@ mir_eval>=0.8,<1
 resampy==0.4.2
 scikit-learn>=1.5,<1.8
 typing_extensions>=4.12
+setuptools>=65,<81
