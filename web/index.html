@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ececfb">
+  <meta name="description" content="Chuyển link YouTube thành MIDI và JSON cho KuroCat. Xử lý âm thanh trên máy của bạn.">
+  <meta name="referrer" content="no-referrer">
+  <title>Phím — Từ YouTube đến KuroCat</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Phím, trang chủ"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="currentColor"/><path d="M12 13v16m8-16v16m8-16v16" stroke="#fff" stroke-width="3"/><path d="M16 12v9m8-9v9" stroke="#9995ec" stroke-width="4"/></svg><span>Phím<span class="brand-dot">.</span></span></a>
+    <button id="connectionButton" class="connection"><span id="statusDot" class="status-dot"></span><span id="connectionText">Đang tìm máy xử lý…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <div><h1>Từ bài anh thích,<br>thành phím đàn.</h1><p>Dán link YouTube. Nhận bản MIDI và JSON để mèo KuroCat chơi nhạc.</p></div>
+      <div class="intro-note"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 23V8l14-3v15M11 12l14-3"/><ellipse cx="7" cy="24" rx="4" ry="3"/><ellipse cx="21" cy="21" rx="4" ry="3"/></svg><span>Nhận diện bằng AI<br><strong>Xử lý trên máy của anh</strong></span></div>
+    </section>
+
+    <div id="offlineNotice" class="notice" hidden><span>Máy xử lý chưa kết nối. Mở <strong>Mở Phím.command</strong> trên máy anh rồi quay lại trang này.</span><button id="setupButton" class="text-button">Kết nối máy</button></div>
+
+    <div class="workspace">
+      <section class="input-panel" aria-labelledby="inputTitle">
+        <div class="panel-heading"><h2 id="inputTitle">Chọn bài nhạc</h2><span class="small-badge">YouTube → MIDI / JSON</span></div>
+        <div class="tabs" role="tablist" aria-label="Nguồn âm thanh">
+          <button id="youtubeTab" role="tab" aria-selected="true" aria-controls="youtubeSource" class="tab active">Link YouTube</button>
+          <button id="fileTab" role="tab" aria-selected="false" aria-controls="fileSource" class="tab">Tệp trên máy</button>
+        </div>
+        <form id="convertForm">
+          <div id="youtubeSource" role="tabpanel" aria-labelledby="youtubeTab">
+            <label for="youtubeUrl">Link video</label>
+            <div class="url-field"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 6 3-6 3z"/></svg><input id="youtubeUrl" name="url" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" spellcheck="false" required></div>
+            <p class="field-hint">Chỉ nhận video YouTube dưới 5 phút. Không hỗ trợ playlist hoặc livestream.</p>
+            <button id="exampleButton" type="button" class="example">Thử bản piano Kẻ Say Tình · 2:49</button>
+          </div>
+          <div id="fileSource" role="tabpanel" aria-labelledby="fileTab" hidden>
+            <label class="file-drop" for="audioFile"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 22V4m-6 6 6-6 6 6M5 21v7h22v-7"/></svg><strong id="fileName">Chọn tệp âm thanh</strong><span>MP3, WAV, M4A, FLAC, MP4, OGG, AAC, WebM · tối đa 200 MB</span></label>
+            <input id="audioFile" type="file" accept=".mp3,.wav,.m4a,.flac,.mp4,.ogg,.aac,.webm" class="visually-hidden">
+          </div>
+
+          <div class="range-row">
+            <div><label for="startTime">Bắt đầu từ</label><div class="unit-input"><input id="startTime" value="0:00" inputmode="text" aria-describedby="timeHint"><span>phút:giây</span></div></div>
+            <div><label for="duration">Độ dài đoạn</label><select id="duration"><option value="30">30 giây · thử nhanh</option><option value="60">1 phút</option><option value="180">3 phút</option><option value="300" selected>Cả video · dưới 5 phút</option></select></div>
+          </div>
+          <p id="timeHint" class="field-hint">Chuyển cả video hoặc thử một đoạn 30–60 giây trước.</p>
+
+          <fieldset class="mode-field"><legend>Bản nhạc đầu ra</legend><div class="mode-options">
+            <label class="mode-option"><input type="radio" name="mode" value="poly" checked><span><strong>Giữ nhiều nốt</strong><small>Phù hợp piano, nhạc không lời</small></span></label>
+            <label class="mode-option"><input type="radio" name="mode" value="melody"><span><strong>Giai điệu gọn</strong><small>Giảm nốt chồng cho nhạc có lời</small></span></label>
+          </div></fieldset>
+          <details class="advanced"><summary>Tùy chỉnh nhận diện</summary><label for="threshold">Ngưỡng lọc nốt <output id="thresholdValue">0.50</output></label><input id="threshold" type="range" min="0.2" max="0.8" value="0.5" step="0.05"><p class="field-hint">Tăng để lọc bớt nốt nhiễu. Giảm nếu bị thiếu nhiều nốt.</p></details>
+          <div id="formError" class="error" role="alert" hidden></div>
+          <button id="convertButton" class="primary convert" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 10 8-10 8z"/></svg><span>Chuyển thành bản nhạc</span></button>
+          <p class="privacy-note">Không cần API key trả phí. Âm thanh được xử lý trên máy anh.</p>
+        </form>
+      </section>
+
+      <section class="output-panel" aria-labelledby="outputTitle">
+        <div class="panel-heading"><h2 id="outputTitle">Bản nhạc của anh</h2><span id="outputBadge" class="small-badge">Chưa có bản nhạc</span></div>
+        <div id="emptyState" class="empty-state"><div class="sheet-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><b>♪</b></div><h3>Mèo đang chờ bài mới.</h3><p>Chọn một đoạn nhạc bên trái.<br>Bản chuyển đổi sẽ xuất hiện ở đây.</p></div>
+        <div id="progressState" class="progress-state" aria-live="polite" hidden><span id="stageLabel">Đang chờ</span><strong id="progressNumber">0<span>%</span></strong><progress id="progressBar" max="100" value="0">0%</progress><p id="progressMessage">Đang chờ bộ xử lý…</p><button id="cancelButton" class="secondary">Dừng chuyển đổi</button></div>
+        <div id="resultState" class="result-state" hidden>
+          <h3 id="resultTitle"></h3><p id="resultMeta"></p>
+          <div class="piano-roll"><canvas id="pianoRoll" width="700" height="230" aria-label="Các nốt nhạc được nhận diện"></canvas><div class="roll-label">Nốt nhạc AI nhận diện</div></div>
+          <div class="play-row"><button id="playButton" class="preview-play" aria-label="Nghe thử bản piano"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 12 8-12 8z"/></svg></button><div><strong id="playLabel">Nghe thử piano</strong><small id="previewTime">0:00</small></div><button id="originalButton" class="text-button">Nghe âm thanh gốc</button></div>
+          <audio id="originalAudio" controls hidden></audio>
+          <div class="download-row"><button id="downloadMidi" class="primary">Tải MIDI <span>.mid</span></button><button id="downloadJson" class="secondary">Tải JSON <span>.json</span></button></div>
+          <button id="kurocatButton" class="kurocat-button">Gửi sang KuroCat & phát</button>
+          <p class="field-hint">Hoặc mở KuroCat → AI → Local File → chọn tệp MIDI.</p>
+          <details class="result-notes"><summary>Về độ chính xác và định dạng</summary><ul id="resultWarnings"></ul></details>
+        </div>
+        <div id="failedState" class="failed-state" role="alert" hidden><h3 id="failedTitle">Chưa chuyển được bài này.</h3><p id="failedMessage"></p><button id="retryButton" class="secondary">Thử lại</button></div>
+      </section>
+    </div>
+
+    <section class="history-section" aria-labelledby="historyTitle"><div class="history-heading"><h2 id="historyTitle">Những bản đã chuyển</h2><button id="refreshHistory" class="text-button">Làm mới</button></div><p id="historyEmpty" class="muted">Chưa có bản nhạc nào. Kết quả được lưu trên máy để anh dùng lại.</p><div id="historyList" class="history-list"></div></section>
+    <footer><span>Phím được làm cho những giờ gõ cùng KuroCat.</span><a href="https://github.com/hoanganhuynh/youtube-to-kurocat" target="_blank" rel="noopener noreferrer">Mã nguồn trên GitHub</a></footer>
+  </main>
+
+  <dialog id="connectionDialog"><form method="dialog" class="dialog-heading"><h2>Kết nối máy xử lý</h2><button class="close-button" aria-label="Đóng">×</button></form><p>Trang web ở GitHub Pages; máy anh tải và nhận diện nhạc. Mở <strong>Mở Phím.command</strong>, sau đó nhập mã kết nối của máy.</p><form id="connectionForm"><label for="serverUrl">Địa chỉ server</label><input id="serverUrl" type="url" value="http://127.0.0.1:8765" required><label for="connectionKey">Mã kết nối</label><div class="key-row"><input id="connectionKey" type="password" autocomplete="off" spellcheck="false" required><button id="copyKey" class="secondary" type="button">Sao chép</button></div><p class="field-hint">Mã nằm trong tệp data/connection-key trên máy. Giữ riêng mã này.</p><div id="connectionError" class="error" role="alert" hidden></div><button class="primary" type="submit">Kết nối</button></form><a id="pagesLink" class="pages-link" href="https://hoanganhuynh.github.io/youtube-to-kurocat/" target="_blank" rel="noopener noreferrer">Mở giao diện GitHub Pages đã kết nối</a><p class="field-hint">Nếu trình duyệt hỏi quyền truy cập mạng cục bộ, chọn cho phép để trang web kết nối máy anh.</p></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
