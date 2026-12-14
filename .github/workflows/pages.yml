@@ -2,7 +2,7 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'scripts/build_pages.py', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,9 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Fingerprint static assets
+        run: python scripts/build_pages.py
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: _site
       - name: Publish
         id: deployment
         uses: actions/deploy-pages@v4

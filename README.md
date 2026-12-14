@@ -81,7 +81,7 @@ Tests chạy trong thư mục tạm, không thay đổi lịch sử của ngư�
 
 ## Triển khai GitHub Pages
 
-Repository dùng GitHub Actions (`.github/workflows/pages.yml`) để triển khai **chỉ thư mục `web/`**. Trong Settings → Pages, chọn source **GitHub Actions**. Push vào `main` khi thay đổi `web/` sẽ cập nhật trang.
+Repository dùng GitHub Actions (`.github/workflows/pages.yml`) để triển khai **chỉ giao diện trong `web/`**. Bước build tạo tên JS/CSS theo hash nội dung để tránh cache trộn giao diện mới với script cũ. Trong Settings → Pages, chọn source **GitHub Actions**. Push vào `main` khi thay đổi `web/` sẽ cập nhật trang.
 
 Nếu fork repo, đổi địa chỉ Pages trong `run.py`, `Mở Phím.command`, `web/index.html`, `web/app.js`, và origin được phép trong `server.py` (hoặc đặt biến `PHIM_ALLOWED_ORIGINS`).
 
