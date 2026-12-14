@@ -214,16 +214,6 @@ def create_job(request: dict, enqueue=True, owner="local"):
     with LOCK:
         if len(PENDING) >= 8:
             raise HTTPException(429, "Đang có 8 bản chờ chuyển. Hãy đợi một bản hoàn tất.")
-        if SHARED_MODE:
-            recent = [json.loads(p.read_text()) for p in JOBS.glob("*/request.json")]
-            mine = [r for r in recent if r.get("owner") == owner and r["created"] > time.time() - 3600]
-            active = sum(1 for job in PENDING if json.loads((JOBS / job / "request.json").read_text()).get("owner") == owner)
-            if active >= 2:
-                raise HTTPException(429, "Bạn đang có 2 bản chờ chuyển. Hãy đợi hoàn tất trước khi thêm bài.")
-            if len(mine) >= 6:
-                raise HTTPException(429, "Mỗi người được chuyển 6 bài mỗi giờ. Bạn quay lại sau nhé.")
-            if sum(r["created"] > time.time() - 3600 for r in recent) >= 30:
-                raise HTTPException(429, "Server đã đủ 30 lượt trong giờ này. Bạn thử lại sau nhé.")
         job_id = uuid.uuid4().hex
         folder = JOBS / job_id
         folder.mkdir()

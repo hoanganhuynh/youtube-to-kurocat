@@ -67,13 +67,23 @@ class SharedServerTests(unittest.TestCase):
         self.assertEqual(self.client.get('/../server.py').status_code, 404)
 
     def test_job_queue_and_video_length_stay_limited(self):
-        self.assertEqual(self.create(self.auth_a).status_code, 202)
-        self.assertEqual(self.create(self.auth_a).status_code, 202)
-        self.assertEqual(self.create(self.auth_a).status_code, 429)
-        self.assertEqual(self.create(self.auth_b).status_code, 202)
+        for _ in range(8):
+            self.assertEqual(self.create(self.auth_a).status_code, 202)
+        self.assertEqual(self.create(self.auth_b).status_code, 429)
         response = self.client.post('/api/jobs', headers=self.auth_b,
                                    json={'url': 'https://youtu.be/iFwijxRbgTA', 'duration': 601})
         self.assertEqual(response.status_code, 422)
+
+    def test_completed_attempts_do_not_impose_an_hourly_song_quota(self):
+        # Exercise cancellation/worker cleanup, then enqueue again within the same hour.
+        # Cross both former cutoffs (6 per visitor and 30 across the server).
+        for _ in range(35):
+            response = self.create(self.auth_a)
+            self.assertEqual(response.status_code, 202, response.text)
+            job_id = response.json()['id']
+            self.client.post(f'/api/jobs/{job_id}/cancel', headers=self.auth_a)
+            self.server.run_job(job_id)
+        self.assertEqual(self.create(self.auth_b).status_code, 202)
 
     def test_public_host_cors_and_session_expiry(self):
         public = TestClient(self.server.app, base_url='https://example.ngrok-free.dev')

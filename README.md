@@ -17,7 +17,7 @@ Máy chủ hiện tại đã có ngrok và cấu hình đăng nhập. Mở **`B�
 
 Server chia sẻ là một tiến trình riêng ở `127.0.0.1:8766`, dùng ngrok dev domain ổn định. Chỉ cổng này được đưa ra Internet. Cổng riêng `8765` và KuroCat `27420` không được tunnel. `web/runtime.json` chứa địa chỉ HTTPS công khai, không chứa khóa. Sau lần cấu hình đầu tiên, địa chỉ này được push và triển khai cùng Pages. Nếu đổi tài khoản/domain ngrok, cập nhật và push lại `web/runtime.json`; bật/tắt bình thường vẫn dùng cùng domain.
 
-Mỗi trình duyệt tự nhận một phiên riêng, không cần mã hoặc tài khoản. Phiên và quyền lấy kết quả có hạn 24 giờ; lịch sử chỉ trả về bài của chính phiên đó. Mỗi phiên tối đa 2 job đang chờ, 6 job/giờ, tổng server tối đa 8 job trong hàng chờ và 30 job/giờ. Nhận diện chạy lần lượt để tránh quá tải máy Mac.
+Mỗi trình duyệt tự nhận một phiên riêng, không cần mã hoặc tài khoản. Phiên và quyền lấy kết quả có hạn 24 giờ; lịch sử chỉ trả về bài của chính phiên đó. Không giới hạn số bài chuyển theo giờ. Nhận diện chạy lần lượt, tối đa 8 job trong hàng chờ.
 
 Trang chia sẻ chỉ nhận link YouTube dưới 10 phút. Nút **Gửi sang KuroCat & phát** lấy MIDI đã chuyển và gửi qua bộ kết nối **trên chính máy người bấm**. Nếu máy đang có server riêng Phím, chức năng hoạt động ngay. Nếu máy chỉ có KuroCat: tải bộ kết nối trong hộp hướng dẫn, giải nén và mở `Connect KuroCat` (cần Python 3, không cần thư viện thêm). Giữ bộ kết nối chạy; các bài sau chỉ cần bấm gửi, không nhập file thủ công. Máy Mac dùng `.command`, Windows dùng `.cmd`.
 
