@@ -108,6 +108,15 @@ class APITests(unittest.TestCase):
         headers['Origin'] = 'https://attacker.test'
         self.assertEqual(self.client.options('/api/jobs', headers=headers).status_code, 400)
 
+    def test_pairing_is_automatic_only_for_allowed_origins(self):
+        response = self.client.get('/api/pair', headers={'Origin': 'https://hoanganhuynh.github.io'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['token'], server.TOKEN)
+        for headers in [{}, {'Origin': 'https://attacker.test'}, {'Sec-Fetch-Site': 'cross-site'}]:
+            self.assertEqual(self.client.get('/api/pair', headers=headers).status_code, 403)
+        local = self.client.get('/api/pair', headers={'Sec-Fetch-Site': 'same-origin'})
+        self.assertEqual(local.status_code, 200)
+
     def test_invalid_inputs_dont_enqueue_jobs(self):
         for body in [dict(url='https://youtu.be/dHUrwtLIScE', duration=-1),
                      dict(url='https://youtu.be/dHUrwtLIScE', duration=301),

@@ -6,7 +6,7 @@ Dán link YouTube, chọn một đoạn hoặc cả video YouTube dưới 5 phú
 
 ## Dùng trên máy anh
 
-Máy hiện tại đã được cài sẵn. Mở **`Mở Phím.command`** trong thư mục dự án. Cửa sổ Terminal cần để mở trong lúc sử dụng. Script mở trang GitHub Pages kèm mã kết nối ở fragment URL; mã không nằm trong request gửi đến GitHub và được xóa khỏi thanh địa chỉ sau khi trang đọc xong.
+Máy hiện tại đã được cài sẵn. Mở **`Mở Phím.command`** trong thư mục dự án. Cửa sổ Terminal cần để mở trong lúc sử dụng. Script mở GitHub Pages. Trang tự ghép nối với server local, không cần nhập hay sao chép mã.
 
 1. Dán link video YouTube hoặc chọn tệp âm thanh có sẵn.
 2. Chọn mốc bắt đầu và độ dài. Nên thử 30–60 giây trước khi chuyển một video.
@@ -23,8 +23,8 @@ Chỉ hỗ trợ **video YouTube có tổng thời lượng dưới 5 phút**. V
 - Trang web chỉ chạy giao diện, không tải nhạc hoặc suy luận AI trên GitHub.
 - Server chỉ lắng nghe `127.0.0.1:8765`, nên cần mở trang bằng trình duyệt **trên cùng máy đang chạy server**.
 - Nếu trình duyệt hỏi quyền truy cập mạng cục bộ, cho phép trang kết nối máy bạn.
-- Nếu mở Pages riêng: bấm trạng thái kết nối trên góc phải, nhập `http://127.0.0.1:8765` và mã trong `data/connection-key`.
-- Có thể dùng giao diện local qua `python run.py` nếu trình duyệt chặn kết nối HTTPS Pages → HTTP localhost. Script này tự mở giao diện local đã ghép nối.
+- Nếu mở Pages riêng: trang tự tìm server ở `http://127.0.0.1:8765`. Khi chưa kết nối, bấm trạng thái góc phải để xem hướng dẫn và tìm lại server.
+- Có thể dùng giao diện local qua `python run.py` nếu trình duyệt chặn kết nối HTTPS Pages → HTTP localhost. Giao diện local cũng tự ghép nối.
 - Server và Pages không cần IP public, mở cổng router hay tunnel.
 - Để dừng server, bấm `Ctrl+C` trong Terminal. Không cần dừng KuroCat.
 
@@ -63,7 +63,7 @@ Chạy không tự mở trình duyệt:
 
 ## Dữ liệu và bảo vệ server
 
-Mã kết nối ngẫu nhiên được lưu tại `data/connection-key` (quyền `0600`). Mọi API tạo/chỉnh job, lịch sử, tải tệp và gửi KuroCat đều yêu cầu Bearer token. Không đặt mã trong mã nguồn, commit hoặc query string. Origin được phép gồm localhost và `https://hoanganhuynh.github.io`; các origin khác bị CORS chặn. Server kiểm tra Host để chống DNS rebinding. Không expose server này lên Internet.
+Người dùng không cần nhập mã. Endpoint `/api/pair` tự ghép nối với đúng origin GitHub Pages của chủ repo hoặc giao diện cùng origin trên localhost. API vẫn dùng Bearer token ngẫu nhiên nội bộ, lưu ở `data/connection-key` (quyền `0600`), tự chuyển cho giao diện và chỉ giữ trong bộ nhớ tab. Mọi API tạo/chỉnh job, lịch sử, tải tệp và gửi KuroCat đều xác thực token. Token không có trong mã nguồn, commit, URL hoặc localStorage. Origin được phép gồm localhost và `https://hoanganhuynh.github.io`; các origin khác bị CORS và endpoint ghép nối chặn. Server kiểm tra Host để chống DNS rebinding. Không expose server này lên Internet.
 
 `data/jobs/` chứa lịch sử, MIDI/JSON, log và bản WAV của đoạn đã chọn để nghe lại. Tệp tải gốc và chunk tạm được xóa sau khi chuyển thành công; job thất bại có thể còn tệp tạm. Dự án không tự xóa lịch sử. Toàn bộ `data/`, `.venv/`, `.runtime/` và các mã kết nối được gitignore, không được triển khai lên Pages. Dùng nguồn âm thanh mà bạn được phép truy cập và chuyển đổi.
 

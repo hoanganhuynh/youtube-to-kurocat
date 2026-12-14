@@ -193,6 +193,20 @@ def health():
                 engine="Basic Pitch / ONNX", max_duration=300, youtube_video_limit_exclusive=300)
 
 
+@app.get("/api/pair")
+def pair(request: Request):
+    """Pair only the owned Pages origin or this server's own local interface."""
+    origin = request.headers.get("Origin")
+    if origin:
+        if origin not in origins:
+            raise HTTPException(403, "Trang web này không được phép ghép nối.")
+    else:
+        fetch_site = request.headers.get("Sec-Fetch-Site")
+        if fetch_site not in ("same-origin", "none"):
+            raise HTTPException(403, "Chỉ ghép nối từ giao diện Phím.")
+    return dict(token=TOKEN, connected=True)
+
+
 @app.get("/api/connection", dependencies=[Depends(authorize)])
 def connection():
     return dict(connected=True)

@@ -5,16 +5,13 @@ const storage = {
   set(key, value) { try { localStorage.setItem(`phim:${key}`, value); } catch {} },
 };
 let server = storage.get('server', 'http://127.0.0.1:8765');
-let key = storage.get('key');
+let key = '';
 let connected = false, sourceType = 'youtube', selectedJob = null, currentResult = null;
 let pollTimer, historyTimer, toastTimer, audioUrl, lastRender = '', healthBusy = false;
-const params = new URLSearchParams(location.hash.slice(1));
-if (params.has('key')) {
-  key = params.get('key');
-  server = params.get('server') || server;
-  storage.set('key', key); storage.set('server', server);
+if (location.hash) {
   history.replaceState(null, '', location.pathname + location.search);
 }
+try { localStorage.removeItem('phim:key'); } catch {}
 
 function normalizeServer(value) {
   const url = new URL(value);
@@ -74,17 +71,16 @@ async function checkConnection() {
   if (healthBusy) return;
   healthBusy = true;
   try {
-    await api('/api/connection', {timeout: 3500}); setConnected(true);
+    const pairing = await (await fetch(server + '/api/pair', {signal: AbortSignal.timeout(7000)})).json();
+    if (!pairing.token) throw new Error('Chưa ghép nối được máy xử lý.');
+    key = pairing.token;
+    await api('/api/connection', {timeout: 5000}); setConnected(true);
     await loadHistory();
   } catch { setConnected(false); }
   finally { healthBusy = false; }
 }
 function openConnection() {
-  $('serverUrl').value = server; $('connectionKey').value = key;
   showError('connectionError', '');
-  const page = new URL('https://hoanganhuynh.github.io/youtube-to-kurocat/');
-  if (key) page.hash = new URLSearchParams({key, server}).toString();
-  $('pagesLink').href = page.href;
   $('connectionDialog').showModal();
 }
 $('connectionButton').onclick = openConnection;
@@ -93,18 +89,11 @@ $('connectionForm').onsubmit = async (event) => {
   event.preventDefault();
   const submit = event.submitter; submit.disabled = true;
   try {
-    server = normalizeServer($('serverUrl').value.trim());
-    key = $('connectionKey').value.trim();
-    await api('/api/connection', {timeout: 5000});
-    storage.set('server', server); storage.set('key', key);
-    setConnected(true); $('connectionDialog').close(); toast('Đã kết nối máy xử lý.');
-    await loadHistory();
+    await checkConnection();
+    if (!connected) throw new Error('Máy xử lý chưa mở hoặc trình duyệt chưa cho phép truy cập mạng cục bộ. Anh mở Mở Phím.command rồi thử lại nhé.');
+    $('connectionDialog').close(); toast('Đã tự kết nối máy xử lý.');
   } catch (error) { showError('connectionError', error.message); }
   finally { submit.disabled = false; }
-};
-$('copyKey').onclick = async () => {
-  try { await navigator.clipboard.writeText($('connectionKey').value); toast('Đã sao chép mã kết nối.'); }
-  catch { toast('Anh chọn và sao chép mã trong ô kết nối nhé.'); }
 };
 function setSource(type) {
   sourceType = type;
