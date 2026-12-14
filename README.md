@@ -19,7 +19,9 @@ Server chia sẻ là một tiến trình riêng ở `127.0.0.1:8766`, dùng ngro
 
 Mỗi trình duyệt tự nhận một phiên riêng, không cần mã hoặc tài khoản. Phiên và quyền lấy kết quả có hạn 24 giờ; lịch sử chỉ trả về bài của chính phiên đó. Mỗi phiên tối đa 2 job đang chờ, 6 job/giờ, tổng server tối đa 8 job trong hàng chờ và 30 job/giờ. Nhận diện chạy lần lượt để tránh quá tải máy Mac.
 
-Trang chia sẻ chỉ nhận link YouTube dưới 10 phút. Người nhận tải MIDI và mở **KuroCat trên máy của họ → AI → Local File**. KuroCat hiện từ chối Origin từ website bên ngoài, nên không tự đẩy lệnh MCP từ Pages vào KuroCat của người nhận. API chia sẻ cũng chặn hoàn toàn mọi lệnh gửi tới KuroCat của chủ máy. Không thay đổi cấu hình bảo vệ của KuroCat.
+Trang chia sẻ chỉ nhận link YouTube dưới 10 phút. Nút **Gửi sang KuroCat & phát** lấy MIDI đã chuyển và gửi qua bộ kết nối **trên chính máy người bấm**. Nếu máy đang có server riêng Phím, chức năng hoạt động ngay. Nếu máy chỉ có KuroCat: tải bộ kết nối trong hộp hướng dẫn, giải nén và mở `Connect KuroCat` (cần Python 3, không cần thư viện thêm). Giữ bộ kết nối chạy; các bài sau chỉ cần bấm gửi, không nhập file thủ công. Máy Mac dùng `.command`, Windows dùng `.cmd`.
+
+KuroCat hiện chặn toàn bộ lệnh từ trình duyệt, kể cả localhost khác cổng. Bộ kết nối là client local gọi đúng `learn_piano_song`, không sửa hoặc tắt bảo vệ của KuroCat. API chia sẻ vẫn chặn mọi lệnh tới KuroCat của chủ máy. Tải MIDI → **AI → Local File** vẫn là lựa chọn dự phòng nếu không muốn mở bộ kết nối.
 
 Dữ liệu khách nằm riêng trong `data/shared/`; không thể truy cập thư mục lịch sử riêng `data/jobs/`. Job hết 24 giờ không còn hiện hoặc tải được; file hết hạn được dọn khi server chia sẻ khởi động lại. Tắt server chia sẻ không tắt KuroCat hoặc server riêng trên máy.
 
@@ -77,6 +79,7 @@ Chạy không tự mở trình duyệt:
 - KuroCat JSON giới hạn mỗi bước 0.125–6 beats, thời lượng nốt tối đa 8 beats, và 8.000 bước. JSON làm tròn theo lưới 62,5 ms ở 120 BPM và bỏ khoảng lặng đầu. Khoảng nghỉ trên 3 giây bị rút ngắn. MIDI giữ chính xác hơn. Nếu quá 8.000 bước, giao diện chỉ cho tải MIDI và đề nghị chia đoạn.
 - Bộ nhận diện là **Spotify Basic Pitch / ONNX**. Kết quả tốt hơn với một nhạc cụ rõ. Nhạc live có giọng hát, trống, tiếng khán giả và nhiều nhạc cụ có thể ra nốt nhiễu hoặc sai quãng. **Giai điệu gọn** là lọc bớt nốt sau nhận diện, không phải tách giọng hát.
 - Nghe thử dùng bộ tổng hợp đơn giản trong trình duyệt, âm sắc có thể khác KuroCat.
+- Đã thử Core ML `CPU_AND_GPU` và `ALL` trên M1 Max với đoạn nhạc 30 giây: median hai lượt sau khởi động khoảng 0,222 giây với ONNX CPU, 0,228 giây với Core ML/GPU và 0,231 giây với Core ML tự chọn phần cứng. Không bao gồm tải YouTube/khởi động Python. Bản Core ML cho số nốt khác bản ONNX nên công cụ giữ ONNX CPU làm mặc định; không tuyên bố GPU nhanh hơn khi phép đo chưa chứng minh.
 - YouTube có thể chặn tải một số video hoặc IP. Công cụ không tự đọc cookie trình duyệt, không vượt CAPTCHA; khi bị chặn, giao diện báo lỗi và có lựa chọn tải tệp âm thanh lên.
 - Video YouTube phải dưới 10 phút. Tệp tải lên tối đa 200 MB, mỗi lượt xử lý tối đa 600 giây. Xử lý nối tiếp, tối đa 8 lượt trong hàng chờ. Nhận diện chia cửa sổ 20 giây với phần chồng để hạn chế bộ nhớ.
 
@@ -112,3 +115,9 @@ Nếu fork repo, đổi địa chỉ Pages trong `run.py`, `Mở Phím.command`,
 - FFmpeg, librosa, pretty_midi, ONNX Runtime, FastAPI và các thư viện được giữ giấy phép riêng.
 
 Phím là công cụ độc lập, không phải bản phát hành chính thức của KuroCat.
+
+## Bộ kết nối KuroCat độc lập
+
+`bridge/kurocat_bridge.py` dùng Python standard library, chỉ nghe `127.0.0.1:8767`. Nó tự ghép nối với origin Pages được cho phép, xác thực token ngẫu nhiên trong bộ nhớ, chỉ nhận Standard MIDI tối đa 2 MB và gọi một công cụ cố định ở KuroCat `127.0.0.1:27420/mcp`. Không nhận URL đích, tên công cụ hoặc lệnh shell từ trình duyệt. Mã dùng chung để kiểm tra/import MIDI nằm ở `kurocat_link.py`.
+
+GitHub Actions đóng gói các file này thành ZIP có tên theo hash nội dung trong `_site/downloads/`. ZIP chỉ chứa mã nguồn/bộ khởi chạy, không có token hoặc dữ liệu máy chủ. Chế độ riêng Phím cũng hỗ trợ endpoint nhập MIDI từ web tại `/api/kurocat/import`; chế độ chia sẻ trả 403 cho endpoint này.

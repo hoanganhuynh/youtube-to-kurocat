@@ -312,20 +312,43 @@ $('originalButton').onclick = async () => {
     $('originalAudio').hidden = false; await $('originalAudio').play();
   } catch (error) { toast(error.message); }
 };
+async function sendToThisComputer(payload) {
+  let connector;
+  for (const base of ['http://127.0.0.1:8765', 'http://127.0.0.1:8767']) {
+    try {
+      const response = await fetch(base + '/api/pair', {signal: AbortSignal.timeout(2000), cache:'no-store'});
+      const pairing = await response.json();
+      if (response.ok && pairing.token && !pairing.shared) { connector = {base, token:pairing.token}; break; }
+    } catch {}
+  }
+  if (!connector) { $('kurocatSetup').showModal(); return false; }
+  let response;
+  try {
+    response = await fetch(connector.base + '/api/kurocat/import', {method:'POST',
+      headers:{'Content-Type':'application/json', 'X-Phim-Token':connector.token},
+      body:JSON.stringify(payload), signal:AbortSignal.timeout(15000)});
+  } catch { throw new Error('Kết nối local bị ngắt. Anh mở KuroCat và bộ kết nối rồi thử lại nhé.'); }
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.detail || 'KuroCat chưa nhận được bản nhạc.');
+  return true;
+}
 $('kurocatButton').onclick = async () => {
   const button = $('kurocatButton'); button.disabled = true;
   try {
     if (sharedMode) {
-      await downloadFile('midi', button);
-      toast('Mở KuroCat trên máy bạn → AI → Local File → chọn MIDI vừa tải.');
-      return;
-    }
-    await api(`/api/jobs/${selectedJob}/kurocat`, {method: 'POST'});
+      const bytes = new Uint8Array(await (await api(`/api/jobs/${selectedJob}/files/midi`)).arrayBuffer());
+      let binary = '';
+      for (let i=0;i<bytes.length;i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+      const sent = await sendToThisComputer({id:`phim-${selectedJob}`, midiBase64:btoa(binary),
+        title:currentResult.job.result.title, composer:currentResult.job.result.composer});
+      if (!sent) return;
+    } else await api(`/api/jobs/${selectedJob}/kurocat`, {method: 'POST'});
     stopPreview(); toast('Đã gửi bản MIDI sang KuroCat trên máy của bạn.');
   }
-  catch (error) { toast(sharedMode ? 'Chưa kết nối KuroCat trên máy bạn. Hãy mở KuroCat, cho phép kết nối local nếu được hỏi, hoặc tải MIDI để nhập bằng AI → Local File.' : error.message); }
+  catch (error) { toast(error.message); }
   finally { button.disabled = false; }
 };
+$('retryKurocat').onclick = () => { $('kurocatSetup').close(); $('kurocatButton').click(); };
 $('cancelButton').onclick = async () => {
   try { await api(`/api/jobs/${selectedJob}/cancel`, {method: 'POST'}); clearTimeout(pollTimer); pollJob(); }
   catch (error) { toast(error.message); }
@@ -364,7 +387,7 @@ async function initializeConnection() {
   }
   if (sharedMode) {
     $('fileTab').hidden = true;
-    $('kurocatButton').textContent = 'Tải MIDI để mở trong KuroCat';
+    $('kurocatButton').textContent = 'Gửi sang KuroCat & phát';
     $('processingLocation').textContent = 'Xử lý trên server chia sẻ';
     $('processingHint').textContent = 'Chuyển trên server của chủ trang. Lịch sử riêng cho từng phiên, lưu tối đa 24 giờ.';
     $('offlineText').textContent = 'Server chia sẻ đang tắt hoặc mất kết nối. Chủ trang cần bật lại server; bạn không cần cài đặt gì.';

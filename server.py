@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
+import io
 import json
 import os
 import re
@@ -15,6 +16,7 @@ import threading
 import time
 import urllib.request
 import uuid
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -22,9 +24,10 @@ from urllib.parse import parse_qs, urlparse
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
+from kurocat_link import import_midi
 
 ROOT = Path(__file__).resolve().parent
 SHARED_MODE = os.getenv("PHIM_SHARED") == "1"
@@ -365,21 +368,31 @@ async def push_kurocat(job_id: str):
         raise HTTPException(400, "Chờ chuyển đổi hoàn tất trước khi gửi.")
     folder = job_dir(job_id)
     result = json.loads((folder / "result.json").read_text())
-    payload = dict(jsonrpc="2.0", id=1, method="tools/call", params=dict(name="learn_piano_song", arguments=dict(
-        id=f"phim-{job_id}", midiBase64=base64.b64encode((folder / "score.mid").read_bytes()).decode(),
-        title=result["title"][:100], composer=result["composer"][:100], playNow=True)))
-    def send():
-        request = urllib.request.Request("http://127.0.0.1:27420/mcp", data=json.dumps(payload).encode(),
-                                         headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=12) as response:
-            return json.load(response)
+    return await import_to_local_kurocat(dict(id=f'phim-{job_id}', title=result['title'],
+        composer=result['composer'], midiBase64=base64.b64encode((folder / 'score.mid').read_bytes()).decode()))
+
+
+@app.post('/api/kurocat/import', dependencies=[Depends(authorize)])
+async def import_to_local_kurocat(data: dict):
+    if SHARED_MODE:
+        raise HTTPException(403, 'Server chia sẻ không được điều khiển KuroCat trên máy chủ.')
     try:
-        response = await asyncio.to_thread(send)
-    except Exception:
-        raise HTTPException(503, "Chưa kết nối được KuroCat. Anh mở KuroCat rồi thử lại, hoặc nhập file MIDI thủ công.")
-    if response.get("error") or response.get("result", {}).get("isError"):
-        raise HTTPException(502, "KuroCat chưa nhận bản nhạc. Anh thử nhập tệp MIDI bằng Local File.")
-    return dict(ok=True, message="Đã gửi MIDI sang KuroCat.")
+        return await asyncio.to_thread(import_midi, data)
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    except ConnectionError as error:
+        raise HTTPException(503, str(error))
+
+
+@app.get('/downloads/kurocat-connector.zip')
+def download_connector():
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for name in ['kurocat_bridge.py', 'Connect KuroCat.command', 'Connect KuroCat.cmd', 'README.md']:
+            archive.write(ROOT / 'bridge' / name, 'KuroCat Connector/' + name)
+        archive.write(ROOT / 'kurocat_link.py', 'KuroCat Connector/kurocat_link.py')
+    return Response(stream.getvalue(), media_type='application/zip',
+                    headers={'Content-Disposition':'attachment; filename="KuroCat Connector.zip"'})
 
 
 # A restart must not leave orphaned jobs looking active forever.
