@@ -6,15 +6,21 @@ import math
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from score import clean_notes, export_score
 
 
 def write_json(path, value):
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
-    temp.replace(path)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False) as output:
+        temp = Path(output.name)
+        try:
+            json.dump(value, output, ensure_ascii=False)
+            output.close()
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
 
 
 def process(folder: Path):

@@ -17,13 +17,15 @@ Máy chủ hiện tại đã có ngrok và cấu hình đăng nhập. Mở **`B�
 
 Server chia sẻ là một tiến trình riêng ở `127.0.0.1:8766`, dùng ngrok dev domain ổn định. Chỉ cổng này được đưa ra Internet. Cổng riêng `8765` và KuroCat `27420` không được tunnel. `web/runtime.json` chứa địa chỉ HTTPS công khai, không chứa khóa. Sau lần cấu hình đầu tiên, địa chỉ này được push và triển khai cùng Pages. Nếu đổi tài khoản/domain ngrok, cập nhật và push lại `web/runtime.json`; bật/tắt bình thường vẫn dùng cùng domain.
 
-Mỗi trình duyệt tự nhận một phiên riêng, không cần mã hoặc tài khoản. Phiên và quyền lấy kết quả có hạn 24 giờ; lịch sử chỉ trả về bài của chính phiên đó. Không giới hạn số bài chuyển theo giờ. Nhận diện chạy lần lượt, tối đa 8 job trong hàng chờ.
+Mỗi trình duyệt tự nhận một phiên riêng, không cần mã hoặc tài khoản. Phiên không tự hết hạn; danh sách chỉ trả về bài đang chuyển hoặc chờ nhận của chính phiên đó. Không giới hạn số bài chuyển theo giờ. Nhận diện chạy lần lượt, tối đa 8 job trong hàng chờ.
 
-Trang chia sẻ chỉ nhận link YouTube dưới 10 phút. Nút **Gửi sang KuroCat & phát** lấy MIDI đã chuyển và gửi qua bộ kết nối **trên chính máy người bấm**. Nếu máy đang có server riêng Phím, chức năng hoạt động ngay. Nếu máy chỉ có KuroCat: tải bộ kết nối trong hộp hướng dẫn, giải nén và mở `Connect KuroCat` (cần Python 3, không cần thư viện thêm). Giữ bộ kết nối chạy; các bài sau chỉ cần bấm gửi, không nhập file thủ công. Máy Mac dùng `.command`, Windows dùng `.cmd`.
+Trang chia sẻ chỉ nhận link YouTube dưới 10 phút. Nút **Gửi sang KuroCat & phát** lấy MIDI đã chuyển và gửi qua bộ kết nối **trên chính máy người bấm**. Nếu máy đang có server riêng Phím, chức năng hoạt động ngay. Nếu máy chỉ có KuroCat: tải bộ kết nối trong hộp hướng dẫn, giải nén và mở `Connect KuroCat` (cần Python 3, không cần thư viện thêm). Giữ bộ kết nối chạy; web tự dò kết nối mỗi 10 giây. Nút **Cài kết nối KuroCat** xuất hiện khi chưa tìm thấy. Tùy chọn **Tự gửi vào KuroCat khi chuyển xong** bật mặc định cho bài mới; có thể tắt để nghe/tải trước. Máy Mac dùng `.command`, Windows dùng `.cmd`.
 
 KuroCat hiện chặn toàn bộ lệnh từ trình duyệt, kể cả localhost khác cổng. Bộ kết nối là client local gọi đúng `learn_piano_song`, không sửa hoặc tắt bảo vệ của KuroCat. API chia sẻ vẫn chặn mọi lệnh tới KuroCat của chủ máy. Tải MIDI → **AI → Local File** vẫn là lựa chọn dự phòng nếu không muốn mở bộ kết nối.
 
-Dữ liệu khách nằm riêng trong `data/shared/`; không thể truy cập thư mục lịch sử riêng `data/jobs/`. Job hết 24 giờ không còn hiện hoặc tải được; file hết hạn được dọn khi server chia sẻ khởi động lại. Tắt server chia sẻ không tắt KuroCat hoặc server riêng trên máy.
+Dữ liệu khách nằm riêng trong `data/shared/`; không thể truy cập thư mục lịch sử riêng `data/jobs/`. Không tự dọn dữ liệu sau 24 giờ. Bài chưa xong được giữ nguyên ID, nguồn và chủ sở hữu; bật lại server sẽ xếp lại để xử lý. Phần đang nhận diện có thể chạy lại từ đầu. Tắt server chia sẻ không tắt KuroCat hoặc server riêng trên máy.
+
+Trình duyệt chỉ lưu phiên kết nối, thông tin bài chờ và lựa chọn tự gửi trong localStorage; âm thanh/MIDI nằm trên server. Khi KuroCat xác nhận nhận bài hoặc trình duyệt bắt đầu tải MIDI/JSON, bài rời danh sách chờ. Nếu server mất kết nối ngay lúc đó, xác nhận được giữ local để gửi lại sau. Tệp trên server vẫn được giữ làm bản dự phòng; không xóa bài đang chuyển. Website không thể tự cài hoặc chạy chương trình trên máy khách: người dùng cần giải nén và mở bộ kết nối một lần, rồi giữ nó chạy khi dùng.
 
 ## Chế độ riêng trên máy anh
 
@@ -35,7 +37,7 @@ Máy hiện tại đã được cài sẵn. Mở **`Mở Phím.command`** để 
 4. Bấm **Chuyển thành bản nhạc**. Tiến độ hiển thị theo từng bước tải, nhận diện, xuất tệp.
 5. Nghe thử, tải `.mid` / `.json`, hoặc bấm **Gửi sang KuroCat & phát** nếu KuroCat đang mở.
 
-Trong KuroCat cũng có thể chọn **AI → Local File** để nhập MIDI hoặc JSON. Lịch sử được lưu trên máy, mở lại trang vẫn dùng được các bản đã chuyển.
+Trong KuroCat cũng có thể chọn **AI → Local File** để nhập MIDI hoặc JSON. Bài đang chuyển và bài chưa nhận được giữ trên máy chủ; mở lại trang vẫn tiếp tục được. Bài đã gửi hoặc tải sẽ rời danh sách trên web.
 
 Chỉ hỗ trợ **video YouTube có tổng thời lượng dưới 10 phút**. Video đúng 10 phút hoặc dài hơn, livestream và video chưa rõ thời lượng đều bị từ chối **trước khi tải media**, kể cả khi chọn một đoạn ngắn. Một link `/watch?v=...&list=...` chỉ chuyển video đang chọn. Không hỗ trợ playlist chỉ có `list=`.
 
@@ -97,7 +99,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 node --check web/app.js
 ```
 
-Tests chạy trong thư mục tạm, không thay đổi lịch sử của người dùng. Chúng kiểm tra URL/SSRF, xác thực và CORS, dữ liệu không hợp lệ, tải file khi job chưa hoàn tất, MIDI timing/polyphony, schema JSON, tách biệt các phiên khách, giới hạn hàng chờ, hết hạn 24 giờ và chặn điều khiển KuroCat từ Internet. Việc suy luận AI và đường HTTPS công khai cần kiểm tra thực tế riêng.
+Tests chạy trong thư mục tạm, không thay đổi lịch sử của người dùng. Chúng kiểm tra URL/SSRF, xác thực và CORS, dữ liệu không hợp lệ, tải file khi job chưa hoàn tất, MIDI timing/polyphony, schema JSON, tách biệt các phiên khách, giới hạn hàng chờ, giữ bài cũ/khôi phục bài dở, xác nhận nhận bản nhạc và chặn điều khiển KuroCat từ Internet. Việc suy luận AI và đường HTTPS công khai cần kiểm tra thực tế riêng.
 
 Đã chạy thực tế trên máy phát triển: YouTube → MIDI/JSON thành công và thang âm C4–C5 tổng hợp 8 nốt → nhận đúng 8 cao độ. Sau khi bổ sung giới hạn dưới 10 phút, video dài bị báo lỗi trước khi tải.
 

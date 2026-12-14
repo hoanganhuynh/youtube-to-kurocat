@@ -3,7 +3,7 @@ import json
 import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from kurocat_link import import_midi
+from kurocat_link import import_midi, kurocat_status
 
 TOKEN = secrets.token_urlsafe(32)
 ORIGINS = {'https://hoanganhuynh.github.io', 'http://127.0.0.1:8765', 'http://localhost:8765'}
@@ -52,6 +52,11 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, {'token': TOKEN, 'bridge': True})
         elif self.path == '/api/health':
             self.respond(200, {'name': 'Phím KuroCat Connector', 'bridge': True})
+        elif self.path == '/api/kurocat/status':
+            if not secrets.compare_digest(self.headers.get('X-Phim-Token',''), TOKEN):
+                self.respond(401, {'detail':'Chưa ghép nối.'})
+            else:
+                self.respond(200, kurocat_status())
         else:
             self.respond(404, {'detail': 'Không tìm thấy.'})
 
@@ -83,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    print('Kết nối KuroCat đang bật trên máy này. Mở KuroCat, quay lại Phím và bấm Gửi sang KuroCat & phát.', flush=True)
+    print('Kết nối KuroCat đang bật trên máy này. Mở KuroCat và quay lại Phím. Trang sẽ tự nhận kết nối.', flush=True)
     print('Để cửa sổ này mở. Ctrl+C để dừng. Không chạy AI hoặc tải YouTube trên máy này.', flush=True)
     try:
         server = ThreadingHTTPServer(('127.0.0.1', 8767), Handler)

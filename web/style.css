@@ -9,3 +9,8 @@
 .connection[data-state="checking"] .status-dot{background:#b58b35}
 .status-dot.offline{background:#b8475b}
 @media(max-width:680px){.connection-copy strong{font-size:11px}.connection-copy small{font-size:8px}}
+
+.kurocat-connect{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:11px;line-height:1.7;color:var(--muted);margin:-6px 0 12px}
+.kurocat-connect [data-connected="true"]{color:var(--success)}
+.auto-sync-option{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:500;color:var(--muted);line-height:1.6;margin-bottom:18px}
+.auto-sync-option input[type=checkbox]{width:15px;min-width:15px;height:15px;min-height:15px;padding:0;margin:0;accent-color:var(--accent)}

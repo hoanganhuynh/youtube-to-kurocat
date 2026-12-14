@@ -52,6 +52,11 @@ class MidiImportTests(unittest.TestCase):
                     response = client.post('/api/kurocat/import', headers={'X-Phim-Token':token}, json=PAYLOAD)
                 self.assertEqual(response.status_code, 403 if shared=='1' else 200)
                 self.assertEqual(send.called, shared=='0')
+                self.assertEqual(client.get('/api/kurocat/status').status_code,401)
+                with patch.object(module,'kurocat_status',return_value={'connected':True}) as check:
+                    response=client.get('/api/kurocat/status',headers={'X-Phim-Token':token})
+                self.assertEqual(response.status_code,403 if shared=='1' else 200)
+                self.assertEqual(check.called,shared=='0')
                 module.POOL.shutdown(wait=False, cancel_futures=True)
 
 
@@ -88,6 +93,15 @@ class StandaloneConnectorTests(unittest.TestCase):
             self.assertEqual(self.request('POST','/api/kurocat/import',PAYLOAD,auth)[0],200)
             self.assertEqual(self.request('POST','/api/arbitrary-tool',PAYLOAD,auth)[0],404)
             send.assert_called_once_with(PAYLOAD)
+
+    def test_connection_status_requires_pairing_and_reports_kurocat_health(self):
+        token=self.request('GET','/api/pair')[2]['token']
+        self.assertEqual(self.request('GET','/api/kurocat/status')[0],401)
+        with patch.object(self.module,'kurocat_status',return_value={'connected':False}) as check:
+            code,_,body=self.request('GET','/api/kurocat/status',headers={'X-Phim-Token':token})
+        self.assertEqual(code,200)
+        self.assertFalse(body['connected'])
+        check.assert_called_once_with()
 
 
 if __name__=='__main__': unittest.main()

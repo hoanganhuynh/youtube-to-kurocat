@@ -12,6 +12,7 @@ import signal
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -27,7 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
-from kurocat_link import import_midi
+from kurocat_link import import_midi, kurocat_status
 
 ROOT = Path(__file__).resolve().parent
 SHARED_MODE = os.getenv("PHIM_SHARED") == "1"
@@ -44,6 +45,7 @@ POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="converter")
 LOCK = threading.Lock()
 CANCELLED: set[str] = set()
 PENDING: set[str] = set()
+PAUSE_ON_STOP: set[str] = set()
 GUEST_LOCK = threading.Lock()
 GUEST_FILE = DATA / "guests.json"
 GUESTS = json.loads(GUEST_FILE.read_text()) if SHARED_MODE and GUEST_FILE.exists() else {}
@@ -51,8 +53,15 @@ GUESTS = json.loads(GUEST_FILE.read_text()) if SHARED_MODE and GUEST_FILE.exists
 
 @asynccontextmanager
 async def lifespan(app):
+    resume_stored_jobs()
     yield
     with LOCK:
+        for job_id in PENDING:
+            state = json.loads((JOBS / job_id / 'progress.json').read_text())
+            if state['stage'] not in ('completed', 'failed', 'cancelled'):
+                PAUSE_ON_STOP.add(job_id)
+                save_json(JOBS / job_id / 'progress.json', dict(stage='paused', progress=state.get('progress',0),
+                    message='Đã giữ bài đang chuyển. Sẽ tiếp tục khi bật server.'))
         CANCELLED.update(PENDING)
     POOL.shutdown(wait=False, cancel_futures=True)
 
@@ -85,8 +94,8 @@ def authorize(request: Request):
         value = request.headers.get("Authorization", "").removeprefix("Bearer ")
     if SHARED_MODE:
         digest = hashlib.sha256(value.encode()).hexdigest()
-        if not value or GUESTS.get(digest, {}).get("expires", 0) <= time.time():
-            raise HTTPException(401, "Phiên kết nối đã hết hạn. Trang sẽ tự kết nối lại.")
+        if not value or digest not in GUESTS:
+            raise HTTPException(401, "Chưa nhận diện được phiên kết nối. Trang sẽ tự kết nối lại.")
         return digest
     if not secrets.compare_digest(value, TOKEN):
         raise HTTPException(401, "Chưa ghép nối được máy xử lý. Hãy kết nối lại.")
@@ -97,8 +106,8 @@ def require_job(job_id: str, owner: str) -> Path:
     folder = job_dir(job_id)
     if SHARED_MODE:
         record = json.loads((folder / "request.json").read_text())
-        if record.get("owner") != owner or record["created"] < time.time() - 86400:
-            raise HTTPException(404, "Không tìm thấy bản chuyển đổi hoặc đã hết hạn 24 giờ.")
+        if record.get("owner") != owner:
+            raise HTTPException(404, "Không tìm thấy bản chuyển đổi.")
     return folder
 
 
@@ -146,9 +155,14 @@ class ConvertRequest(BaseModel):
 
 
 def save_json(path: Path, value):
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
-    temp.replace(path)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False) as output:
+        temp = Path(output.name)
+        try:
+            json.dump(value, output, ensure_ascii=False)
+            output.close()
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
 
 
 def job_dir(job_id: str) -> Path:
@@ -178,7 +192,7 @@ def run_job(job_id: str):
         with LOCK:
             if job_id in CANCELLED:
                 return
-        with (folder / "worker.log").open("w") as logfile:
+        with (folder / "worker.log").open("a") as logfile:
             env = {**os.environ, "PYTHONUNBUFFERED": "1", "OMP_NUM_THREADS": "4",
                    "NUMBA_CACHE_DIR": str(DATA / "numba-cache")}
             process = subprocess.Popen([sys.executable, str(ROOT / "worker.py"), str(folder)],
@@ -195,7 +209,9 @@ def run_job(job_id: str):
                     except subprocess.TimeoutExpired:
                         os.killpg(process.pid, signal.SIGKILL)
                         process.wait()
-                    save_json(folder / "progress.json", dict(stage="cancelled", progress=0, message="Đã dừng chuyển đổi."))
+                    paused = job_id in PAUSE_ON_STOP
+                    save_json(folder / "progress.json", dict(stage="paused" if paused else "cancelled", progress=0,
+                        message="Đã giữ bài đang chuyển. Sẽ tiếp tục khi bật server." if paused else "Đã dừng chuyển đổi."))
                     return
                 time.sleep(0.25)
         current = status(job_id)
@@ -208,6 +224,7 @@ def run_job(job_id: str):
         with LOCK:
             PENDING.discard(job_id)
             CANCELLED.discard(job_id)
+            PAUSE_ON_STOP.discard(job_id)
 
 
 def create_job(request: dict, enqueue=True, owner="local"):
@@ -246,17 +263,11 @@ def pair(request: Request):
     if SHARED_MODE:
         provided = request.headers.get("X-Phim-Token", "")
         digest = hashlib.sha256(provided.encode()).hexdigest()
-        if provided and GUESTS.get(digest, {}).get("expires", 0) > time.time():
+        if provided and digest in GUESTS:
             return dict(token=provided, connected=True, shared=True)
         with GUEST_LOCK:
-            now = time.time()
-            expired = [token for token, session in GUESTS.items() if session["expires"] <= now]
-            for token in expired:
-                del GUESTS[token]
-            if len(GUESTS) >= 500:
-                raise HTTPException(429, "Server đang đủ số phiên truy cập. Hãy thử lại sau.")
             token = secrets.token_urlsafe(32)
-            GUESTS[hashlib.sha256(token.encode()).hexdigest()] = dict(expires=now + 86400)
+            GUESTS[hashlib.sha256(token.encode()).hexdigest()] = dict(created=time.time())
             save_json(GUEST_FILE, GUESTS)
         return dict(token=token, connected=True, shared=True)
     return dict(token=TOKEN, connected=True, shared=False)
@@ -315,14 +326,27 @@ def history(owner: str = Depends(authorize)):
         folders = sorted(JOBS.glob("*/request.json"), key=lambda p: p.stat().st_mtime, reverse=True)
         if SHARED_MODE:
             records = [(p, json.loads(p.read_text())) for p in folders]
-            folders = [p for p, record in records if record.get("owner") == owner and record["created"] > time.time() - 86400]
-        return [status(p.parent.name) for p in folders[:50]]
+            folders = [p for p, record in records if record.get("owner") == owner]
+        folders = [p for p in folders if not (p.parent / 'delivery.json').exists()]
+        return [status(p.parent.name) for p in folders]
 
 
 @app.get("/api/jobs/{job_id}", dependencies=[Depends(authorize)])
 def get_job(job_id: str, owner: str = Depends(authorize)):
     require_job(job_id, owner)
     return status(job_id)
+
+
+@app.post('/api/jobs/{job_id}/delivered', dependencies=[Depends(authorize)])
+def mark_delivered(job_id: str, data: dict, owner: str = Depends(authorize)):
+    folder = require_job(job_id, owner)
+    if status(job_id)['stage'] != 'completed':
+        raise HTTPException(409, 'Bài chưa chuyển xong nên vẫn được giữ trong danh sách.')
+    kind = data.get('kind')
+    if kind not in ('midi', 'json', 'kurocat'):
+        raise HTTPException(400, 'Hình thức nhận bản nhạc chưa hợp lệ.')
+    save_json(folder / 'delivery.json', dict(kind=kind, time=time.time()))
+    return dict(ok=True)
 
 
 @app.post("/api/jobs/{job_id}/cancel", dependencies=[Depends(authorize)])
@@ -374,6 +398,13 @@ async def import_to_local_kurocat(data: dict):
         raise HTTPException(503, str(error))
 
 
+@app.get('/api/kurocat/status', dependencies=[Depends(authorize)])
+async def local_kurocat_status():
+    if SHARED_MODE:
+        raise HTTPException(403, 'KuroCat được kết nối trên máy người dùng, không phải máy chủ.')
+    return await asyncio.to_thread(kurocat_status)
+
+
 @app.get('/downloads/kurocat-connector.zip')
 def download_connector():
     stream = io.BytesIO()
@@ -385,15 +416,24 @@ def download_connector():
                     headers={'Content-Disposition':'attachment; filename="KuroCat Connector.zip"'})
 
 
-# A restart must not leave orphaned jobs looking active forever.
-for pending in JOBS.glob("*/progress.json"):
-    if SHARED_MODE:
-        record = json.loads((pending.parent / "request.json").read_text())
-        if record["created"] < time.time() - 86400:
-            shutil.rmtree(pending.parent)
+def resume_stored_jobs():
+    """Resume unfinished requests with their original IDs, owners and source files."""
+    for request_file in sorted(JOBS.glob('*/request.json'), key=lambda p:p.stat().st_mtime):
+        folder = request_file.parent
+        state = json.loads((folder / 'progress.json').read_text())
+        interrupted = state['stage'] in ('queued','downloading','preparing','transcribing','exporting','paused')
+        interrupted = interrupted or (state['stage']=='failed' and state.get('message','').startswith('Server đã khởi động lại.'))
+        if not interrupted:
             continue
-    state = json.loads(pending.read_text())
-    if state["stage"] not in ("completed", "failed", "cancelled"):
-        save_json(pending, dict(stage="failed", progress=0, message="Server đã khởi động lại. Anh tạo lại bản chuyển đổi này nhé."))
+        if all((folder / name).exists() for name in ('result.json','score.mid','score.json')):
+            save_json(folder / 'progress.json', dict(stage='completed', progress=100, message='Đã chuyển xong.'))
+            continue
+        job_id = folder.name
+        with LOCK:
+            if job_id in PENDING:
+                continue
+            PENDING.add(job_id)
+            save_json(folder / 'progress.json', dict(stage='queued', progress=0, message='Đang tiếp tục bài đã giữ từ phiên trước…'))
+        POOL.submit(run_job, job_id)
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

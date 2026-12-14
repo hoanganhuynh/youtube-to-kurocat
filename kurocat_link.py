@@ -8,6 +8,14 @@ import urllib.request
 MAX_MIDI_BYTES = 2 * 1024 * 1024
 
 
+def kurocat_status() -> dict:
+    try:
+        with urllib.request.urlopen('http://127.0.0.1:27420/health', timeout=1) as response:
+            return dict(connected=response.status == 200)
+    except Exception:
+        return dict(connected=False)
+
+
 def import_midi(data: dict) -> dict:
     encoded = data.get('midiBase64')
     if not isinstance(encoded, str) or len(encoded) > (MAX_MIDI_BYTES * 4 // 3 + 8):
