@@ -20,10 +20,10 @@
   <main class="wrap">
     <section class="intro">
       <div><h1>Từ bài anh thích,<br>thành phím đàn.</h1><p>Dán link YouTube. Nhận bản MIDI và JSON để mèo KuroCat chơi nhạc.</p></div>
-      <div class="intro-note"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 23V8l14-3v15M11 12l14-3"/><ellipse cx="7" cy="24" rx="4" ry="3"/><ellipse cx="21" cy="21" rx="4" ry="3"/></svg><span>Nhận diện bằng AI<br><strong>Xử lý trên máy của anh</strong></span></div>
+      <div class="intro-note"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 23V8l14-3v15M11 12l14-3"/><ellipse cx="7" cy="24" rx="4" ry="3"/><ellipse cx="21" cy="21" rx="4" ry="3"/></svg><span>Nhận diện bằng AI<br><strong id="processingLocation">Xử lý trên máy của anh</strong></span></div>
     </section>
 
-    <div id="offlineNotice" class="notice" hidden><span>Máy xử lý chưa kết nối. Mở <strong>Mở Phím.command</strong> trên máy anh rồi quay lại trang này.</span><button id="setupButton" class="text-button">Kết nối máy</button></div>
+    <div id="offlineNotice" class="notice" hidden><span id="offlineText">Máy xử lý chưa kết nối. Mở Mở Phím.command trên máy anh rồi quay lại trang này.</span><button id="setupButton" class="text-button">Kết nối máy</button></div>
 
     <div class="workspace">
       <section class="input-panel" aria-labelledby="inputTitle">
@@ -57,7 +57,7 @@
           <details class="advanced"><summary>Tùy chỉnh nhận diện</summary><label for="threshold">Ngưỡng lọc nốt <output id="thresholdValue">0.50</output></label><input id="threshold" type="range" min="0.2" max="0.8" value="0.5" step="0.05"><p class="field-hint">Tăng để lọc bớt nốt nhiễu. Giảm nếu bị thiếu nhiều nốt.</p></details>
           <div id="formError" class="error" role="alert" hidden></div>
           <button id="convertButton" class="primary convert" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 10 8-10 8z"/></svg><span>Chuyển thành bản nhạc</span></button>
-          <p class="privacy-note">Không cần API key trả phí. Âm thanh được xử lý trên máy anh.</p>
+          <p id="processingHint" class="privacy-note">Không cần API key trả phí. Âm thanh được xử lý trên máy anh.</p>
         </form>
       </section>
 
@@ -83,7 +83,7 @@
     <footer><span>Phím được làm cho những giờ gõ cùng KuroCat.</span><a href="https://github.com/hoanganhuynh/youtube-to-kurocat" target="_blank" rel="noopener noreferrer">Mã nguồn trên GitHub</a></footer>
   </main>
 
-  <dialog id="connectionDialog"><form method="dialog" class="dialog-heading"><h2>Kết nối máy xử lý</h2><button class="close-button" aria-label="Đóng">×</button></form><p>Mở <strong>Mở Phím.command</strong> trên máy anh và để cửa sổ Terminal chạy. Trang web sẽ tự ghép nối, không cần nhập mã.</p><p>Nếu trình duyệt hỏi quyền truy cập mạng cục bộ, anh chọn cho phép một lần.</p><form id="connectionForm"><div id="connectionError" class="error" role="alert" hidden></div><button class="primary" type="submit">Tìm lại máy xử lý</button></form><a class="pages-link" href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">Dùng giao diện local nếu trình duyệt chặn kết nối</a></dialog>
+  <dialog id="connectionDialog"><form method="dialog" class="dialog-heading"><h2>Kết nối máy xử lý</h2><button class="close-button" aria-label="Đóng">×</button></form><p id="connectionInstructions">Mở Mở Phím.command trên máy anh và để cửa sổ Terminal chạy. Trang web sẽ tự ghép nối, không cần nhập mã.</p><p id="localPermissionHint">Nếu trình duyệt hỏi quyền truy cập mạng cục bộ, anh chọn cho phép một lần.</p><form id="connectionForm"><div id="connectionError" class="error" role="alert" hidden></div><button class="primary" type="submit">Tìm lại máy xử lý</button></form><a id="localFallback" class="pages-link" href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">Dùng giao diện local nếu trình duyệt chặn kết nối</a></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

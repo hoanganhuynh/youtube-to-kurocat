@@ -1,12 +1,30 @@
 # Phím — YouTube → MIDI / JSON cho KuroCat
 
-Dán link YouTube, chọn một đoạn hoặc cả video YouTube dưới 5 phút, rồi nhận bản MIDI và JSON tương thích KuroCat. Giao diện được host trên GitHub Pages; bộ tải và nhận diện âm thanh chạy trên máy Mac của bạn.
+Dán link YouTube dưới 5 phút, rồi nhận MIDI và JSON tương thích KuroCat. Giao diện nằm trên GitHub Pages; máy Mac của chủ trang tải và nhận diện âm thanh. Người nhận link không cần cài bộ chuyển đổi.
 
 **Giao diện:** https://hoanganhuynh.github.io/youtube-to-kurocat/
 
-## Dùng trên máy anh
+## Bật / tắt chia sẻ cho người khác
 
-Máy hiện tại đã được cài sẵn. Mở **`Mở Phím.command`** trong thư mục dự án. Cửa sổ Terminal cần để mở trong lúc sử dụng. Script mở GitHub Pages. Trang tự ghép nối với server local, không cần nhập hay sao chép mã.
+Máy chủ hiện tại đã có ngrok và cấu hình đăng nhập. Mở **`Bật chia sẻ.command`** để bật server và đường HTTPS công khai. Giữ cửa sổ Terminal này mở. Gửi cùng link Pages ở trên cho mọi người.
+
+- **Bật:** mở `Bật chia sẻ.command`, hoặc chạy `.venv/bin/python share.py`.
+- **Tắt:** bấm `Ctrl+C` trong đúng Terminal đó, hoặc mở `Dừng chia sẻ.command`.
+- **Kiểm tra:** `.venv/bin/python share.py --status`.
+- Mac cần bật, không ngủ và có mạng. Khi server tắt, Pages vẫn mở nhưng báo server đang tắt; người nhận không phải cài gì hoặc nhập mã.
+- Không cài tự chạy nền hoặc tự mở sau khi khởi động. Chủ máy chủ động bật/tắt bằng Terminal.
+
+Server chia sẻ là một tiến trình riêng ở `127.0.0.1:8766`, dùng ngrok dev domain ổn định. Chỉ cổng này được đưa ra Internet. Cổng riêng `8765` và KuroCat `27420` không được tunnel. `web/runtime.json` chứa địa chỉ HTTPS công khai, không chứa khóa. Sau lần cấu hình đầu tiên, địa chỉ này được push và triển khai cùng Pages. Nếu đổi tài khoản/domain ngrok, cập nhật và push lại `web/runtime.json`; bật/tắt bình thường vẫn dùng cùng domain.
+
+Mỗi trình duyệt tự nhận một phiên riêng, không cần mã hoặc tài khoản. Phiên và quyền lấy kết quả có hạn 24 giờ; lịch sử chỉ trả về bài của chính phiên đó. Mỗi phiên tối đa 2 job đang chờ, 6 job/giờ, tổng server tối đa 8 job trong hàng chờ và 30 job/giờ. Nhận diện chạy lần lượt để tránh quá tải máy Mac.
+
+Trang chia sẻ chỉ nhận link YouTube dưới 5 phút. Người nhận tải MIDI và mở **KuroCat trên máy của họ → AI → Local File**. KuroCat hiện từ chối Origin từ website bên ngoài, nên không tự đẩy lệnh MCP từ Pages vào KuroCat của người nhận. API chia sẻ cũng chặn hoàn toàn mọi lệnh gửi tới KuroCat của chủ máy. Không thay đổi cấu hình bảo vệ của KuroCat.
+
+Dữ liệu khách nằm riêng trong `data/shared/`; không thể truy cập thư mục lịch sử riêng `data/jobs/`. Job hết 24 giờ không còn hiện hoặc tải được; file hết hạn được dọn khi server chia sẻ khởi động lại. Tắt server chia sẻ không tắt KuroCat hoặc server riêng trên máy.
+
+## Chế độ riêng trên máy anh
+
+Máy hiện tại đã được cài sẵn. Mở **`Mở Phím.command`** để dùng giao diện riêng tại `http://127.0.0.1:8765`, với lịch sử riêng và nút gửi trực tiếp sang KuroCat. Trang tự ghép nối, không cần nhập hay sao chép mã.
 
 1. Dán link video YouTube hoặc chọn tệp âm thanh có sẵn.
 2. Chọn mốc bắt đầu và độ dài. Nên thử 30–60 giây trước khi chuyển một video.
@@ -18,12 +36,12 @@ Trong KuroCat cũng có thể chọn **AI → Local File** để nhập MIDI ho�
 
 Chỉ hỗ trợ **video YouTube có tổng thời lượng dưới 5 phút**. Video đúng 5 phút hoặc dài hơn, livestream và video chưa rõ thời lượng đều bị từ chối **trước khi tải media**, kể cả khi chọn một đoạn ngắn. Một link `/watch?v=...&list=...` chỉ chuyển video đang chọn. Không hỗ trợ playlist chỉ có `list=`.
 
-## Kết nối GitHub Pages với máy Mac
+## Giao diện riêng trên máy Mac
 
-- Trang web chỉ chạy giao diện, không tải nhạc hoặc suy luận AI trên GitHub.
+- GitHub Pages chỉ chạy giao diện, không tải nhạc hoặc suy luận AI trên GitHub. Bản Pages đang trỏ vào server chia sẻ trong `web/runtime.json`.
 - Server chỉ lắng nghe `127.0.0.1:8765`, nên cần mở trang bằng trình duyệt **trên cùng máy đang chạy server**.
 - Nếu trình duyệt hỏi quyền truy cập mạng cục bộ, cho phép trang kết nối máy bạn.
-- Nếu mở Pages riêng: trang tự tìm server ở `http://127.0.0.1:8765`. Khi chưa kết nối, bấm trạng thái góc phải để xem hướng dẫn và tìm lại server.
+- Giao diện riêng ở `http://127.0.0.1:8765` tự tìm server trên chính máy đó. Chế độ riêng giữ tính năng tải file lên và gửi MCP vào KuroCat của chủ máy.
 - Có thể dùng giao diện local qua `python run.py` nếu trình duyệt chặn kết nối HTTPS Pages → HTTP localhost. Giao diện local cũng tự ghép nối.
 - Server và Pages không cần IP public, mở cổng router hay tunnel.
 - Để dừng server, bấm `Ctrl+C` trong Terminal. Không cần dừng KuroCat.
@@ -63,7 +81,7 @@ Chạy không tự mở trình duyệt:
 
 ## Dữ liệu và bảo vệ server
 
-Người dùng không cần nhập mã. Endpoint `/api/pair` tự ghép nối với đúng origin GitHub Pages của chủ repo hoặc giao diện cùng origin trên localhost. API dùng token ngẫu nhiên nội bộ, lưu ở `data/connection-key` (quyền `0600`), tự chuyển cho giao diện và chỉ giữ trong bộ nhớ tab. Giao diện gửi token bằng header `X-Phim-Token`; server cũng hỗ trợ Bearer token cho CLI. Mọi API tạo/chỉnh job, lịch sử, tải tệp và gửi KuroCat đều xác thực token. Token không có trong mã nguồn, commit, URL hoặc localStorage. Origin được phép gồm localhost và `https://hoanganhuynh.github.io`; các origin khác bị CORS và endpoint ghép nối chặn. Server kiểm tra Host để chống DNS rebinding. Không expose server này lên Internet.
+Chế độ riêng tự ghép nối từ origin được cho phép. API dùng token ngẫu nhiên ở `data/connection-key` (quyền `0600`), chỉ giữ trong bộ nhớ tab và gửi bằng `X-Phim-Token`. Không expose server riêng này lên Internet. Chế độ chia sẻ dùng token khách khác nhau cho từng trình duyệt: client lưu token phiên để dùng lại lịch sử; server chỉ lưu hash của token, không trả khóa chủ máy ra ngoài. Mọi API lấy job, tải file hoặc hủy job đều kiểm tra phiên sở hữu. CORS/Host chỉ cho phép origin Pages đã cấu hình, localhost và đúng domain ngrok của server.
 
 `data/jobs/` chứa lịch sử, MIDI/JSON, log và bản WAV của đoạn đã chọn để nghe lại. Tệp tải gốc và chunk tạm được xóa sau khi chuyển thành công; job thất bại có thể còn tệp tạm. Dự án không tự xóa lịch sử. Toàn bộ `data/`, `.venv/`, `.runtime/` và các mã kết nối được gitignore, không được triển khai lên Pages. Dùng nguồn âm thanh mà bạn được phép truy cập và chuyển đổi.
 
@@ -75,7 +93,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 node --check web/app.js
 ```
 
-Tests chạy trong thư mục tạm, không thay đổi lịch sử của người dùng. Chúng kiểm tra URL/SSRF, xác thực và CORS, dữ liệu không hợp lệ, tải file khi job chưa hoàn tất, xuất MIDI giữ timing/polyphony và schema JSON. Việc suy luận AI cần kiểm tra thực tế riêng.
+Tests chạy trong thư mục tạm, không thay đổi lịch sử của người dùng. Chúng kiểm tra URL/SSRF, xác thực và CORS, dữ liệu không hợp lệ, tải file khi job chưa hoàn tất, MIDI timing/polyphony, schema JSON, tách biệt các phiên khách, giới hạn hàng chờ, hết hạn 24 giờ và chặn điều khiển KuroCat từ Internet. Việc suy luận AI và đường HTTPS công khai cần kiểm tra thực tế riêng.
 
 Đã chạy thực tế trên máy phát triển: YouTube → MIDI/JSON thành công và thang âm C4–C5 tổng hợp 8 nốt → nhận đúng 8 cao độ. Sau khi bổ sung giới hạn dưới 5 phút, video dài bị báo lỗi trước khi tải.
 

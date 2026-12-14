@@ -4,8 +4,10 @@ const storage = {
   get(key, fallback = '') { try { return localStorage.getItem(`phim:${key}`) ?? fallback; } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(`phim:${key}`, value); } catch {} },
 };
-let server = storage.get('server', 'http://127.0.0.1:8765');
+let server = 'http://127.0.0.1:8765';
 let key = '';
+let sharedMode = false, configurationReady = false;
+let lastSharedCheck = 0;
 let connected = false, sourceType = 'youtube', selectedJob = null, currentResult = null;
 let pollTimer, historyTimer, toastTimer, audioUrl, lastRender = '', healthBusy = false;
 if (location.hash) {
@@ -15,9 +17,10 @@ try { localStorage.removeItem('phim:key'); } catch {}
 
 function normalizeServer(value) {
   const url = new URL(value);
-  if (!['http:', 'https:'].includes(url.protocol) || !['localhost', '127.0.0.1'].includes(url.hostname)
-      || url.username || url.password || url.pathname !== '/') {
-    throw new Error('Dùng server trên máy anh: http://127.0.0.1:8765');
+  const local = ['localhost', '127.0.0.1'].includes(url.hostname);
+  if ((!local && url.protocol !== 'https:') || !['http:', 'https:'].includes(url.protocol)
+      || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('Địa chỉ server chưa hợp lệ.');
   }
   return url.origin;
 }
@@ -46,9 +49,9 @@ async function api(path, options = {}) {
   let response;
   try {
     response = await fetch(server + path, { ...fetchOptions, signal: AbortSignal.timeout(timeout),
-      headers: {'X-Phim-Token': key, ...fetchOptions.headers} });
+      headers: {'X-Phim-Token': key, ...(sharedMode ? {'ngrok-skip-browser-warning': '1'} : {}), ...fetchOptions.headers} });
   } catch {
-    throw new Error('Chưa kết nối máy xử lý. Mở Mở Phím.command và cho phép trình duyệt truy cập mạng cục bộ nếu được hỏi.');
+    throw new Error(sharedMode ? 'Server chia sẻ đang tắt hoặc mất kết nối. Chủ trang cần bật lại server trên máy của họ.' : 'Chưa kết nối máy xử lý. Mở Mở Phím.command và cho phép trình duyệt truy cập mạng cục bộ nếu được hỏi.');
   }
   if (!response.ok) {
     let message;
@@ -64,16 +67,20 @@ async function api(path, options = {}) {
 function setConnected(value) {
   connected = value;
   $('statusDot').classList.toggle('online', value);
-  $('connectionText').textContent = value ? 'Máy anh đã kết nối' : 'Máy xử lý chưa kết nối';
+  $('connectionText').textContent = sharedMode ? (value ? 'Server chia sẻ đang bật' : 'Server chia sẻ đang tắt') : (value ? 'Máy anh đã kết nối' : 'Máy xử lý chưa kết nối');
   $('offlineNotice').hidden = value;
 }
 async function checkConnection() {
-  if (healthBusy) return;
+  if (healthBusy || !configurationReady) return;
+  if (sharedMode && connected && Date.now() - lastSharedCheck < 30000) return;
+  lastSharedCheck = Date.now();
   healthBusy = true;
   try {
-    const pairing = await (await fetch(server + '/api/pair', {signal: AbortSignal.timeout(7000)})).json();
+    const headers = sharedMode ? {'ngrok-skip-browser-warning': '1', 'X-Phim-Token': key} : {};
+    const pairing = await (await fetch(server + '/api/pair', {headers, signal: AbortSignal.timeout(7000), cache: 'no-store'})).json();
     if (!pairing.token) throw new Error('Chưa ghép nối được máy xử lý.');
     key = pairing.token;
+    if (sharedMode) storage.set('guest:' + server, key);
     await api('/api/connection', {timeout: 5000}); setConnected(true);
     await loadHistory();
   } catch { setConnected(false); }
@@ -90,7 +97,7 @@ $('connectionForm').onsubmit = async (event) => {
   const submit = event.submitter; submit.disabled = true;
   try {
     await checkConnection();
-    if (!connected) throw new Error('Máy xử lý chưa mở hoặc trình duyệt chưa cho phép truy cập mạng cục bộ. Anh mở Mở Phím.command rồi thử lại nhé.');
+    if (!connected) throw new Error(sharedMode ? 'Chủ trang cần bật server trên máy của họ. Bạn không cần cài đặt hay nhập mã.' : 'Máy xử lý chưa mở hoặc trình duyệt chưa cho phép truy cập mạng cục bộ. Anh mở Mở Phím.command rồi thử lại nhé.');
     $('connectionDialog').close(); toast('Đã tự kết nối máy xử lý.');
   } catch (error) { showError('connectionError', error.message); }
   finally { submit.disabled = false; }
@@ -300,8 +307,16 @@ $('originalButton').onclick = async () => {
 };
 $('kurocatButton').onclick = async () => {
   const button = $('kurocatButton'); button.disabled = true;
-  try { await api(`/api/jobs/${selectedJob}/kurocat`, {method: 'POST'}); stopPreview(); toast('Đã gửi bản MIDI sang KuroCat.'); }
-  catch (error) { toast(error.message); }
+  try {
+    if (sharedMode) {
+      await downloadFile('midi', button);
+      toast('Mở KuroCat trên máy bạn → AI → Local File → chọn MIDI vừa tải.');
+      return;
+    }
+    await api(`/api/jobs/${selectedJob}/kurocat`, {method: 'POST'});
+    stopPreview(); toast('Đã gửi bản MIDI sang KuroCat trên máy của bạn.');
+  }
+  catch (error) { toast(sharedMode ? 'Chưa kết nối KuroCat trên máy bạn. Hãy mở KuroCat, cho phép kết nối local nếu được hỏi, hoặc tải MIDI để nhập bằng AI → Local File.' : error.message); }
   finally { button.disabled = false; }
 };
 $('cancelButton').onclick = async () => {
@@ -330,7 +345,29 @@ async function loadHistory() {
   } catch {}
 }
 $('refreshHistory').onclick = async () => { await checkConnection(); if (!connected) toast('Máy xử lý chưa kết nối.'); };
-checkConnection();
+async function initializeConnection() {
+  if (!['127.0.0.1', 'localhost'].includes(location.hostname)) {
+    try {
+      const config = await (await fetch('./runtime.json', {cache: 'no-store', signal: AbortSignal.timeout(7000)})).json();
+      if (config.shared_server) {
+        server = normalizeServer(config.shared_server); sharedMode = true;
+        key = storage.get('guest:' + server);
+      }
+    } catch {}
+  }
+  if (sharedMode) {
+    $('fileTab').hidden = true;
+    $('kurocatButton').textContent = 'Tải MIDI để mở trong KuroCat';
+    $('processingLocation').textContent = 'Xử lý trên server chia sẻ';
+    $('processingHint').textContent = 'Chuyển trên server của chủ trang. Lịch sử riêng cho từng phiên, lưu tối đa 24 giờ.';
+    $('offlineText').textContent = 'Server chia sẻ đang tắt hoặc mất kết nối. Chủ trang cần bật lại server; bạn không cần cài đặt gì.';
+    $('connectionInstructions').textContent = 'Trang tự kết nối server do chủ trang cung cấp. Khi server tắt, hãy thử lại sau. Nếu bạn là chủ trang, mở Bật chia sẻ.command trên máy Mac.';
+    $('localPermissionHint').hidden = true; $('localFallback').hidden = true;
+  }
+  configurationReady = true;
+  await checkConnection();
+}
+initializeConnection();
 historyTimer = setInterval(() => { if (!document.hidden) checkConnection(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkConnection(); });
 window.addEventListener('pagehide', () => { stopPreview(); $('originalAudio').pause(); });

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import re
@@ -15,6 +16,7 @@ import time
 import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -25,7 +27,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 ROOT = Path(__file__).resolve().parent
-DATA = Path(os.getenv("PHIM_DATA_DIR", str(ROOT / "data"))).resolve()
+SHARED_MODE = os.getenv("PHIM_SHARED") == "1"
+PUBLIC_HOST = os.getenv("PHIM_PUBLIC_HOST", "")
+DATA = Path(os.getenv("PHIM_DATA_DIR", str(ROOT / "data" / ("shared" if SHARED_MODE else "")))).resolve()
 JOBS = DATA / "jobs"
 JOBS.mkdir(parents=True, exist_ok=True)
 KEY_FILE = DATA / "connection-key"
@@ -37,19 +41,33 @@ POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="converter")
 LOCK = threading.Lock()
 CANCELLED: set[str] = set()
 PENDING: set[str] = set()
+GUEST_LOCK = threading.Lock()
+GUEST_FILE = DATA / "guests.json"
+GUESTS = json.loads(GUEST_FILE.read_text()) if SHARED_MODE and GUEST_FILE.exists() else {}
 
-app = FastAPI(title="Phím — YouTube to KuroCat", docs_url=None, redoc_url=None)
+
+@asynccontextmanager
+async def lifespan(app):
+    yield
+    with LOCK:
+        CANCELLED.update(PENDING)
+    POOL.shutdown(wait=False, cancel_futures=True)
+
+app = FastAPI(title="Phím — YouTube to KuroCat", docs_url=None, redoc_url=None,
+              openapi_url=None, lifespan=lifespan)
 origins = ["http://127.0.0.1:8765", "http://localhost:8765", "https://hoanganhuynh.github.io"]
 origins += [s.strip() for s in os.getenv("PHIM_ALLOWED_ORIGINS", "").split(",") if s.strip()]
+if SHARED_MODE and PUBLIC_HOST:
+    origins.append("https://" + PUBLIC_HOST)
 app.add_middleware(CORSMiddleware, allow_origins=origins,
                    allow_methods=["GET", "POST", "OPTIONS"],
-                   allow_headers=["Authorization", "X-Phim-Token", "Content-Type"], allow_private_network=True)
+                   allow_headers=["Authorization", "X-Phim-Token", "Content-Type", "ngrok-skip-browser-warning"], allow_private_network=True)
 
 
 @app.middleware("http")
 async def local_host_only(request: Request, call_next):
-    # Prevent DNS rebinding against the local helper. LAN/public binding is unsupported.
-    if request.url.hostname not in ("127.0.0.1", "localhost", "testserver"):
+    allowed_hosts = ("127.0.0.1", "localhost", "testserver") + ((PUBLIC_HOST,) if SHARED_MODE and PUBLIC_HOST else ())
+    if request.url.hostname not in allowed_hosts:
         return JSONResponse({"detail": "Máy chủ chỉ nhận kết nối localhost."}, status_code=403)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -62,8 +80,23 @@ def authorize(request: Request):
     value = request.headers.get("X-Phim-Token", "")
     if not value:
         value = request.headers.get("Authorization", "").removeprefix("Bearer ")
+    if SHARED_MODE:
+        digest = hashlib.sha256(value.encode()).hexdigest()
+        if not value or GUESTS.get(digest, {}).get("expires", 0) <= time.time():
+            raise HTTPException(401, "Phiên kết nối đã hết hạn. Trang sẽ tự kết nối lại.")
+        return digest
     if not secrets.compare_digest(value, TOKEN):
-        raise HTTPException(401, "Mã kết nối chưa đúng. Mở công cụ trên máy để lấy mã.")
+        raise HTTPException(401, "Chưa ghép nối được máy xử lý. Hãy kết nối lại.")
+    return "local"
+
+
+def require_job(job_id: str, owner: str) -> Path:
+    folder = job_dir(job_id)
+    if SHARED_MODE:
+        record = json.loads((folder / "request.json").read_text())
+        if record.get("owner") != owner or record["created"] < time.time() - 86400:
+            raise HTTPException(404, "Không tìm thấy bản chuyển đổi hoặc đã hết hạn 24 giờ.")
+    return folder
 
 
 def youtube_url(value: str) -> str:
@@ -174,16 +207,26 @@ def run_job(job_id: str):
             CANCELLED.discard(job_id)
 
 
-def create_job(request: dict, enqueue=True):
+def create_job(request: dict, enqueue=True, owner="local"):
     with LOCK:
         if len(PENDING) >= 8:
             raise HTTPException(429, "Đang có 8 bản chờ chuyển. Hãy đợi một bản hoàn tất.")
+        if SHARED_MODE:
+            recent = [json.loads(p.read_text()) for p in JOBS.glob("*/request.json")]
+            mine = [r for r in recent if r.get("owner") == owner and r["created"] > time.time() - 3600]
+            active = sum(1 for job in PENDING if json.loads((JOBS / job / "request.json").read_text()).get("owner") == owner)
+            if active >= 2:
+                raise HTTPException(429, "Bạn đang có 2 bản chờ chuyển. Hãy đợi hoàn tất trước khi thêm bài.")
+            if len(mine) >= 6:
+                raise HTTPException(429, "Mỗi người được chuyển 6 bài mỗi giờ. Bạn quay lại sau nhé.")
+            if sum(r["created"] > time.time() - 3600 for r in recent) >= 30:
+                raise HTTPException(429, "Server đã đủ 30 lượt trong giờ này. Bạn thử lại sau nhé.")
         job_id = uuid.uuid4().hex
+        folder = JOBS / job_id
+        folder.mkdir()
+        save_json(folder / "request.json", {**request, "owner": owner, "created": time.time()})
+        save_json(folder / "progress.json", dict(stage="queued", progress=0, message="Đang chờ bộ xử lý…"))
         PENDING.add(job_id)
-    folder = JOBS / job_id
-    folder.mkdir()
-    save_json(folder / "request.json", {**request, "created": time.time()})
-    save_json(folder / "progress.json", dict(stage="queued", progress=0, message="Đang chờ bộ xử lý…"))
     if enqueue:
         POOL.submit(run_job, job_id)
     return job_id
@@ -192,7 +235,8 @@ def create_job(request: dict, enqueue=True):
 @app.get("/api/health")
 def health():
     return dict(name="Phím", version="1.0.0", ffmpeg=bool(shutil.which("ffmpeg")),
-                engine="Basic Pitch / ONNX", max_duration=300, youtube_video_limit_exclusive=300)
+                engine="Basic Pitch / ONNX", max_duration=300, youtube_video_limit_exclusive=300,
+                shared=SHARED_MODE)
 
 
 @app.get("/api/pair")
@@ -206,22 +250,40 @@ def pair(request: Request):
         fetch_site = request.headers.get("Sec-Fetch-Site")
         if fetch_site not in ("same-origin", "none"):
             raise HTTPException(403, "Chỉ ghép nối từ giao diện Phím.")
-    return dict(token=TOKEN, connected=True)
+    if SHARED_MODE:
+        provided = request.headers.get("X-Phim-Token", "")
+        digest = hashlib.sha256(provided.encode()).hexdigest()
+        if provided and GUESTS.get(digest, {}).get("expires", 0) > time.time():
+            return dict(token=provided, connected=True, shared=True)
+        with GUEST_LOCK:
+            now = time.time()
+            expired = [token for token, session in GUESTS.items() if session["expires"] <= now]
+            for token in expired:
+                del GUESTS[token]
+            if len(GUESTS) >= 500:
+                raise HTTPException(429, "Server đang đủ số phiên truy cập. Hãy thử lại sau.")
+            token = secrets.token_urlsafe(32)
+            GUESTS[hashlib.sha256(token.encode()).hexdigest()] = dict(expires=now + 86400)
+            save_json(GUEST_FILE, GUESTS)
+        return dict(token=token, connected=True, shared=True)
+    return dict(token=TOKEN, connected=True, shared=False)
 
 
 @app.get("/api/connection", dependencies=[Depends(authorize)])
 def connection():
-    return dict(connected=True)
+    return dict(connected=True, shared=SHARED_MODE)
 
 
 @app.post("/api/jobs", dependencies=[Depends(authorize)], status_code=202)
-def convert(request: ConvertRequest):
-    return dict(id=create_job(request.model_dump()))
+def convert(request: ConvertRequest, owner: str = Depends(authorize)):
+    return dict(id=create_job(request.model_dump(), owner=owner))
 
 
 @app.post("/api/upload", dependencies=[Depends(authorize)], status_code=202)
 async def upload(file: UploadFile = File(...), start: float = Form(0), duration: float = Form(300),
                  mode: str = Form("poly"), threshold: float = Form(0.5)):
+    if SHARED_MODE:
+        raise HTTPException(403, "Trang chia sẻ chỉ nhận link YouTube dưới 5 phút.")
     # Apply the same numeric/mode validation as YouTube jobs.
     try:
         options = ConvertRequest(url="https://youtu.be/dHUrwtLIScE", start=start,
@@ -255,18 +317,24 @@ async def upload(file: UploadFile = File(...), start: float = Form(0), duration:
 
 
 @app.get("/api/jobs", dependencies=[Depends(authorize)])
-def history():
-    folders = sorted(JOBS.glob("*/request.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:50]
-    return [status(p.parent.name) for p in folders]
+def history(owner: str = Depends(authorize)):
+    with LOCK:
+        folders = sorted(JOBS.glob("*/request.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if SHARED_MODE:
+            records = [(p, json.loads(p.read_text())) for p in folders]
+            folders = [p for p, record in records if record.get("owner") == owner and record["created"] > time.time() - 86400]
+        return [status(p.parent.name) for p in folders[:50]]
 
 
 @app.get("/api/jobs/{job_id}", dependencies=[Depends(authorize)])
-def get_job(job_id: str):
+def get_job(job_id: str, owner: str = Depends(authorize)):
+    require_job(job_id, owner)
     return status(job_id)
 
 
 @app.post("/api/jobs/{job_id}/cancel", dependencies=[Depends(authorize)])
-def cancel_job(job_id: str):
+def cancel_job(job_id: str, owner: str = Depends(authorize)):
+    require_job(job_id, owner)
     current = status(job_id)
     if current["stage"] not in ("completed", "failed", "cancelled"):
         with LOCK:
@@ -276,7 +344,8 @@ def cancel_job(job_id: str):
 
 
 @app.get("/api/jobs/{job_id}/files/{kind}", dependencies=[Depends(authorize)])
-def download(job_id: str, kind: str):
+def download(job_id: str, kind: str, owner: str = Depends(authorize)):
+    require_job(job_id, owner)
     names = {"midi": ("score.mid", "audio/midi"), "json": ("score.json", "application/json"),
              "audio": ("audio.wav", "audio/wav")}
     if kind not in names or status(job_id)["stage"] != "completed":
@@ -290,6 +359,8 @@ def download(job_id: str, kind: str):
 
 @app.post("/api/jobs/{job_id}/kurocat", dependencies=[Depends(authorize)])
 async def push_kurocat(job_id: str):
+    if SHARED_MODE:
+        raise HTTPException(403, "Chế độ chia sẻ không điều khiển KuroCat trên máy chủ. Hãy tải MIDI để nhập trên máy của bạn.")
     if status(job_id)["stage"] != "completed":
         raise HTTPException(400, "Chờ chuyển đổi hoàn tất trước khi gửi.")
     folder = job_dir(job_id)
@@ -313,6 +384,11 @@ async def push_kurocat(job_id: str):
 
 # A restart must not leave orphaned jobs looking active forever.
 for pending in JOBS.glob("*/progress.json"):
+    if SHARED_MODE:
+        record = json.loads((pending.parent / "request.json").read_text())
+        if record["created"] < time.time() - 86400:
+            shutil.rmtree(pending.parent)
+            continue
     state = json.loads(pending.read_text())
     if state["stage"] not in ("completed", "failed", "cancelled"):
         save_json(pending, dict(stage="failed", progress=0, message="Server đã khởi động lại. Anh tạo lại bản chuyển đổi này nhé."))
