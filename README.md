@@ -63,7 +63,7 @@ Chạy không tự mở trình duyệt:
 
 ## Dữ liệu và bảo vệ server
 
-Người dùng không cần nhập mã. Endpoint `/api/pair` tự ghép nối với đúng origin GitHub Pages của chủ repo hoặc giao diện cùng origin trên localhost. API vẫn dùng Bearer token ngẫu nhiên nội bộ, lưu ở `data/connection-key` (quyền `0600`), tự chuyển cho giao diện và chỉ giữ trong bộ nhớ tab. Mọi API tạo/chỉnh job, lịch sử, tải tệp và gửi KuroCat đều xác thực token. Token không có trong mã nguồn, commit, URL hoặc localStorage. Origin được phép gồm localhost và `https://hoanganhuynh.github.io`; các origin khác bị CORS và endpoint ghép nối chặn. Server kiểm tra Host để chống DNS rebinding. Không expose server này lên Internet.
+Người dùng không cần nhập mã. Endpoint `/api/pair` tự ghép nối với đúng origin GitHub Pages của chủ repo hoặc giao diện cùng origin trên localhost. API dùng token ngẫu nhiên nội bộ, lưu ở `data/connection-key` (quyền `0600`), tự chuyển cho giao diện và chỉ giữ trong bộ nhớ tab. Giao diện gửi token bằng header `X-Phim-Token`; server cũng hỗ trợ Bearer token cho CLI. Mọi API tạo/chỉnh job, lịch sử, tải tệp và gửi KuroCat đều xác thực token. Token không có trong mã nguồn, commit, URL hoặc localStorage. Origin được phép gồm localhost và `https://hoanganhuynh.github.io`; các origin khác bị CORS và endpoint ghép nối chặn. Server kiểm tra Host để chống DNS rebinding. Không expose server này lên Internet.
 
 `data/jobs/` chứa lịch sử, MIDI/JSON, log và bản WAV của đoạn đã chọn để nghe lại. Tệp tải gốc và chunk tạm được xóa sau khi chuyển thành công; job thất bại có thể còn tệp tạm. Dự án không tự xóa lịch sử. Toàn bộ `data/`, `.venv/`, `.runtime/` và các mã kết nối được gitignore, không được triển khai lên Pages. Dùng nguồn âm thanh mà bạn được phép truy cập và chuyển đổi.
 

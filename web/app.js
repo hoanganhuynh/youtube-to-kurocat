@@ -46,7 +46,7 @@ async function api(path, options = {}) {
   let response;
   try {
     response = await fetch(server + path, { ...fetchOptions, signal: AbortSignal.timeout(timeout),
-      headers: {Authorization: `Bearer ${key}`, ...fetchOptions.headers} });
+      headers: {'X-Phim-Token': key, ...fetchOptions.headers} });
   } catch {
     throw new Error('Chưa kết nối máy xử lý. Mở Mở Phím.command và cho phép trình duyệt truy cập mạng cục bộ nếu được hỏi.');
   }

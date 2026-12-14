@@ -95,6 +95,7 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/health').status_code, 200)
         self.assertEqual(self.client.get('/api/jobs').status_code, 401)
         self.assertEqual(self.client.get('/api/jobs', headers=self.auth).status_code, 200)
+        self.assertEqual(self.client.get('/api/jobs', headers={'X-Phim-Token': server.TOKEN}).status_code, 200)
         self.assertEqual(self.client.get('/api/health', headers={'host': 'attacker.test'}).status_code, 403)
 
     def test_pages_cors_but_not_arbitrary_sites(self):

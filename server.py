@@ -43,7 +43,7 @@ origins = ["http://127.0.0.1:8765", "http://localhost:8765", "https://hoanganhuy
 origins += [s.strip() for s in os.getenv("PHIM_ALLOWED_ORIGINS", "").split(",") if s.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins,
                    allow_methods=["GET", "POST", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type"], allow_private_network=True)
+                   allow_headers=["Authorization", "X-Phim-Token", "Content-Type"], allow_private_network=True)
 
 
 @app.middleware("http")
@@ -59,8 +59,10 @@ async def local_host_only(request: Request, call_next):
 
 
 def authorize(request: Request):
-    value = request.headers.get("Authorization", "")
-    if not secrets.compare_digest(value, f"Bearer {TOKEN}"):
+    value = request.headers.get("X-Phim-Token", "")
+    if not value:
+        value = request.headers.get("Authorization", "").removeprefix("Bearer ")
+    if not secrets.compare_digest(value, TOKEN):
         raise HTTPException(401, "Mã kết nối chưa đúng. Mở công cụ trên máy để lấy mã.")
 
 
